@@ -5,7 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import LanguageSelector from './LanguageSelector';
-import { Sprout, ShoppingCart, Bot, User, LogOut, Menu, X, LayoutDashboard, Settings, Sun, Moon } from 'lucide-react';
+import { Sprout, ShoppingCart, User, LogOut, Menu, X, LayoutDashboard, Settings, Sun, Moon } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -61,17 +61,6 @@ export default function Navbar() {
               }`}
             >
               {t.nav.shop}
-            </Link>
-            <Link
-              to="/chatbot"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition ${
-                isActive('/chatbot')
-                  ? 'text-white bg-agro-600 font-bold shadow-sm'
-                  : 'text-agro-700 bg-agro-50/70 hover:bg-agro-100'
-              }`}
-            >
-              <Bot className="w-4 h-4" />
-              <span>{t.nav.aiDoctor}</span>
             </Link>
             {isAuthenticated && (
               <Link
@@ -189,13 +178,6 @@ export default function Navbar() {
             className="block px-3 py-2 rounded-lg text-slate-700 font-medium hover:bg-slate-50"
           >
             {t.nav.shop}
-          </Link>
-          <Link
-            to="/chatbot"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg bg-agro-50 text-agro-700 font-bold"
-          >
-            {t.nav.aiDoctor}
           </Link>
           {isAuthenticated ? (
             <>

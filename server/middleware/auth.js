@@ -47,23 +47,3 @@ export function requireAdmin(req, res, next) {
   }
   next();
 }
-
-export function optionalAuth(req, res, next) {
-  try {
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
-      const secret = process.env.JWT_SECRET;
-      if (secret) {
-        const decoded = jwt.verify(token, secret);
-        const user = getUserById.get(decoded.id);
-        if (user) {
-          req.user = user;
-        }
-      }
-    }
-  } catch (e) {
-    // Optional auth - continue even if token is invalid
-  }
-  next();
-}

@@ -34,8 +34,8 @@ export default function Footer() {
               <Headphones className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="font-semibold text-white">Kisan AI 24/7 Helpline</h4>
-              <p className="text-xs text-slate-400">Telugu, Kannada, Hindi & English crop advice</p>
+              <h4 className="font-semibold text-white">Multilingual Farmer Support</h4>
+              <p className="text-xs text-slate-400">Browse in Telugu, Kannada, Hindi &amp; English</p>
             </div>
           </div>
         </div>
@@ -50,7 +50,7 @@ export default function Footer() {
               <span className="text-xl font-bold text-white">{t.nav.brand}</span>
             </div>
             <p className="text-sm text-slate-400 max-w-sm">
-              Empowering farmers across India with AI-powered plant disease vision diagnostics and certified fertilizers tailored for high crop yield.
+              Empowering farmers across India with certified fertilizers, bio-nutrients, and crop-care inputs tailored for high crop yield.
             </p>
             <p className="text-xs text-slate-500">
               {STORE_INFO.address}
@@ -68,7 +68,6 @@ export default function Footer() {
             <ul className="space-y-2 text-sm text-slate-400">
               <li><Link to="/" className="hover:text-agro-400 transition">{t.nav.home}</Link></li>
               <li><Link to="/shop" className="hover:text-agro-400 transition">{t.nav.shop}</Link></li>
-              <li><Link to="/chatbot" className="hover:text-agro-400 transition">{t.nav.aiDoctor}</Link></li>
               <li><Link to="/dashboard" className="hover:text-agro-400 transition">{t.nav.dashboard}</Link></li>
             </ul>
           </div>
@@ -95,7 +94,7 @@ export default function Footer() {
         </div>
 
         <div className="pt-4 text-center text-xs text-slate-500">
-          © 2026 {STORE_INFO.brand} E-Commerce &amp; AI Diagnostics. Designed for Farmers &amp; Agri-dealers.
+          © 2026 {STORE_INFO.brand} Agricultural Store. Designed for Farmers &amp; Agri-dealers.
         </div>
       </div>
     </footer>

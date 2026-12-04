@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import { insertEmailLogStmt } from '../db.js';
 
-const ORDER_RECIPIENT = process.env.ORDER_NOTIFICATION_EMAIL || 'business615@gmail.com';
+export const ORDER_RECIPIENT = process.env.ORDER_NOTIFICATION_EMAIL || 'buisnees615@gmail.com';
 const SMTP_HOST = process.env.SMTP_HOST;
 const SMTP_PORT = Number(process.env.SMTP_PORT || 587);
 const SMTP_USER = process.env.SMTP_USER;
@@ -50,7 +50,7 @@ function addressText(order) {
   return `${line}${pin ? `, PIN ${pin}` : ''}`;
 }
 
-function logEmail({ orderId, recipient, subject, status, error }) {
+export function logEmail({ orderId, recipient, subject, status, error }) {
   try {
     insertEmailLogStmt.run({
       orderId: orderId || null,
@@ -126,10 +126,10 @@ function orderSummaryText(order, items) {
 }
 
 /**
- * Notify the store owner about a newly placed order.
- * Never throws: a mail failure must not fail the customer's order.
+ * Build subject, HTML, and plain-text summary for a newly placed order.
+ * Shared by SMTP mailer and n8n webhook notifications.
  */
-export async function sendNewOrderEmail({ order, items, customer }) {
+export function buildNewOrderEmail({ order, items, customer }) {
   const subject = `🌾 New order ${order.id} — ${money(order.totalAmount)} — ${order.paymentMethod}`;
   const adminUrl = `${process.env.CLIENT_ORIGIN?.split(',')[0] || 'http://localhost:5173'}/admin`;
   const fullOrder = {
@@ -214,11 +214,26 @@ export async function sendNewOrderEmail({ order, items, customer }) {
     </div>
   `;
 
+  return {
+    subject,
+    html,
+    text: orderSummaryText(fullOrder, items),
+    fullOrder
+  };
+}
+
+/**
+ * Notify the store owner about a newly placed order.
+ * Never throws: a mail failure must not fail the customer's order.
+ */
+export async function sendNewOrderEmail({ order, items, customer }) {
+  const { subject, html, text, fullOrder } = buildNewOrderEmail({ order, items, customer });
+
   return sendMail({
     to: ORDER_RECIPIENT,
     subject,
     html,
-    text: orderSummaryText(fullOrder, items),
+    text,
     replyTo: fullOrder.customerEmail || undefined,
     orderId: order.id
   });

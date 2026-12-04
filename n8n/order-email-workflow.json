@@ -1,0 +1,75 @@
+{
+  "name": "KisanAgro Order Email to buisnees615@gmail.com",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kisanagro-order",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-order-placed",
+      "name": "Order Placed Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "kisanagro-order"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.body?.recipientEmail || 'buisnees615@gmail.com' }}",
+        "subject": "={{ $json.body?.subject || ('New KisanAgro Order ' + ($json.body?.order?.id || '')) }}",
+        "emailType": "html",
+        "message": "={{ $json.body?.htmlSummary || $json.body?.textSummary || 'New KisanAgro order received.' }}",
+        "options": {
+          "replyTo": "={{ $json.body?.customer?.email || '' }}"
+        }
+      },
+      "id": "gmail-send-order",
+      "name": "Send Order Email (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": true, \"orderId\": $('Order Placed Webhook').item.json.body?.order?.id || null, \"emailedTo\": $('Order Placed Webhook').item.json.body?.recipientEmail || 'buisnees615@gmail.com' } }}",
+        "options": {}
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [760, 300]
+    }
+  ],
+  "connections": {
+    "Order Placed Webhook": {
+      "main": [
+        [
+          {
+            "node": "Send Order Email (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Order Email (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

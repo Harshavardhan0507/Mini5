@@ -28,7 +28,7 @@
 /* ---------------------------------- Dark theme ----------------------------------
    The storefront uses a small, consistent neutral palette (white / slate surfaces,
    green accents). Mapping those utility classes once keeps every page — shop, admin,
-   chatbot and order pages — readable in dark mode without duplicating variants. */
+   checkout and order pages — readable in dark mode without duplicating variants. */
 .dark {
   color-scheme: dark;
 }

@@ -39,7 +39,7 @@ export function About() {
   return (
     <PageShell
       title={`About ${STORE_INFO.brand}`}
-      intro="A farm-first store that pairs certified crop inputs with an AI plant doctor that speaks your language."
+      intro="A farm-first agricultural store providing certified fertilizers, bio-nutrients, and crop-care inputs in your language."
       icon={Sprout}
     >
       <Section title="What we do">
@@ -47,14 +47,6 @@ export function About() {
           {STORE_INFO.legalName} sells fertilizers, bio-inputs, micronutrients and crop-protection products to
           farmers across {STORE_INFO.deliveryArea}. Every product page lists the pack size, dosage and the crops
           and problems it is meant for, so you know what you are buying before it reaches your field.
-        </p>
-      </Section>
-      <Section title="The AI crop doctor">
-        <p>
-          The built-in plant doctor accepts a photo of a diseased leaf or a written description of the symptoms
-          and answers in Telugu, Kannada, Hindi or English. It suggests one low-cost organic remedy and one
-          product from this store, with the dosage. It is decision support, not a replacement for your local
-          agriculture officer.
         </p>
       </Section>
       <Section title="Where we are">
@@ -233,20 +225,18 @@ export function Privacy() {
       <Section title="What we collect">
         <p>
           Account details (name, email, phone, farm location), delivery details (name, phone, address, PIN code),
-          order history, and any leaf photo or symptom text you submit to the AI crop doctor.
+          and order history.
         </p>
       </Section>
       <Section title="Why we need it">
         <p>
-          To create your account, deliver orders, contact you about a delivery or payment, run the diagnosis, and
+          To create your account, deliver orders, contact you about a delivery or payment, and
           keep the sales records required of a licensed agro-input dealer.
         </p>
       </Section>
       <Section title="Who sees it">
         <p>
-          Store staff see order and delivery details in order to fulfil the order. We do not sell your data. Leaf
-          photos may be sent to the configured AI provider to produce a diagnosis; if that provider is not
-          configured, the diagnosis runs on the local knowledge base.
+          Store staff see order and delivery details in order to fulfil the order. We do not sell your data.
         </p>
       </Section>
       <Section title="Storage and security">
@@ -289,13 +279,6 @@ export function Terms() {
           Fertilizers and crop-protection chemicals must be used exactly as the label directs. We are not
           responsible for crop loss caused by wrong dosage, mixing, timing, weather, or use on a crop the product
           is not registered for. When in doubt, ask your local agriculture officer.
-        </p>
-      </Section>
-      <Section title="AI diagnosis">
-        <p>
-          The crop doctor gives general guidance based on the photo or text you provide. It can be wrong. Confirm
-          the diagnosis with a local expert before spending money on treatment, and never use a product on a food
-          crop outside its label instructions.
         </p>
       </Section>
       <Section title="Accounts">

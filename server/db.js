@@ -162,18 +162,6 @@ db.exec(`
     FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
   );
 
-  CREATE TABLE IF NOT EXISTS diagnosis_history (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT,
-    disease_id TEXT,
-    disease_name TEXT NOT NULL,
-    severity TEXT,
-    image_url TEXT,
-    query_text TEXT,
-    language TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  );
-
   CREATE TABLE IF NOT EXISTS email_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id TEXT,
@@ -389,24 +377,6 @@ export const cancelOrderTransaction = db.transaction((orderId, reason) => {
   cancelOrderStmt.run({ id: orderId, reason: reason || 'Cancelled by customer', now });
   return getOrderByIdStmt.get(orderId);
 });
-
-// Diagnosis queries
-export const insertDiagnosisStmt = db.prepare(`
-  INSERT INTO diagnosis_history (user_id, disease_id, disease_name, severity, image_url, query_text, language, created_at)
-  VALUES (@userId, @diseaseId, @diseaseName, @severity, @imageUrl, @queryText, @language, @createdAt)
-`);
-
-export const getDiagnosisByUserStmt = db.prepare(`
-  SELECT id, disease_id as diseaseId, disease_name as diseaseName, severity, image_url as imageUrl, query_text as queryText, language, created_at as createdAt
-  FROM diagnosis_history
-  WHERE user_id = ?
-  ORDER BY created_at DESC
-  LIMIT 20
-`);
-
-export const getDiagnosisCountByUserStmt = db.prepare(`
-  SELECT COUNT(*) as count FROM diagnosis_history WHERE user_id = ?
-`);
 
 // Email log
 export const insertEmailLogStmt = db.prepare(`

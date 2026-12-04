@@ -54,31 +54,6 @@ export async function fetchProductById(id) {
   return parse(res);
 }
 
-export async function diagnoseCropWithPhoto(file, message = '', language = 'en') {
-  const formData = new FormData();
-  if (file) {
-    formData.append('image', file);
-  }
-  formData.append('message', message);
-  formData.append('language', language);
-
-  const res = await fetch(`${API_BASE}/chat/diagnose`, {
-    method: 'POST',
-    headers: getAuthHeader(), // FormData sets Content-Type automatically
-    body: formData
-  });
-  return parse(res);
-}
-
-export async function sendChatMessage(message, language = 'en') {
-  const res = await fetch(`${API_BASE}/chat/message`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-    body: JSON.stringify({ message, language })
-  });
-  return parse(res);
-}
-
 /* --------------------------------- Orders --------------------------------- */
 
 export async function placeOrder(orderData) {
@@ -110,18 +85,6 @@ export async function cancelOrder(orderId, reason = 'Cancelled by customer') {
     headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
     body: JSON.stringify({ reason })
   });
-  return parse(res);
-}
-
-export async function fetchDiagnosisHistory() {
-  const res = await fetch(`${API_BASE}/chat/history`, {
-    headers: getAuthHeader()
-  });
-  return parse(res);
-}
-
-export async function fetchChatStatus() {
-  const res = await fetch(`${API_BASE}/chat/status`);
   return parse(res);
 }
 

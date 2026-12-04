@@ -1,6 +1,6 @@
-# 🌾 KisanAgro: Fertilizer Shop + Multilingual AI Plant Doctor
+# 🌾 KisanAgro: Agricultural Fertilizer Shop
 
-A full-stack agricultural store: a real product catalog with stock, a cart and checkout (Cash on Delivery or UPI), an admin panel to run the shop, and an AI crop doctor that answers in **Telugu, Kannada, Hindi and English**. Every new order is emailed to the store owner.
+A full-stack agricultural store: a real product catalog with stock, a cart and checkout (Cash on Delivery or UPI), an admin panel to run the shop, and multilingual storefront support in **Telugu, Kannada, Hindi and English**. Every new order is emailed to the store owner.
 
 ---
 
@@ -13,7 +13,7 @@ A full-stack agricultural store: a real product catalog with stock, a cart and c
 - Checkout with structured delivery address, 10-digit mobile validation and 6-digit PIN code.
 - Cash on Delivery or UPI (UPI payment is confirmed by the store team; see limitations).
 - Order confirmation page, order detail page with status timeline, printable invoice and self-service cancellation while the order is `Confirmed`/`Packed`.
-- Dashboard with real diagnosis/order counts and full order history.
+- Dashboard with real order counts and full order history.
 - Store pages: About, Contact, Shipping, Returns & Refunds, Privacy, Terms.
 - Light/dark theme toggle in the navbar; the choice is saved per browser and follows the system theme on first visit.
 
@@ -24,20 +24,16 @@ A full-stack agricultural store: a real product catalog with stock, a cart and c
 - Cancelling an order puts its stock back automatically.
 
 **Order email**
-- On every order the server emails the full order (customer, phone, address, items, totals, payment method) to `ORDER_NOTIFICATION_EMAIL` (default `business615@gmail.com`).
+- On every order the server emails the full order (customer, phone, address, items, totals, payment method) to `ORDER_NOTIFICATION_EMAIL` (default `buisnees615@gmail.com`).
 - Status changes email the customer when their address is available.
 - If SMTP is not configured, the order still succeeds and the attempt is recorded in the admin email log — nothing silently disappears.
-
-**AI crop doctor**
-- Gemini multimodal photo/text diagnosis when `GEMINI_API_KEY` is set, otherwise the built-in offline knowledge base.
-- Responses in four languages, with organic remedy + store product + dosage.
 
 ---
 
 ## Stack
 
 - **Client:** React 19, Vite 8, React Router 7, Tailwind CSS 3, lucide-react
-- **Server:** Node.js 22+ (ES modules), Express 4, better-sqlite3 (WAL), JWT + bcrypt, Multer 2, Nodemailer, Helmet, express-rate-limit, compression
+- **Server:** Node.js 22+ (ES modules), Express 4, better-sqlite3 (WAL), JWT + bcrypt, Nodemailer, Helmet, express-rate-limit, compression
 - **Database:** SQLite file at `server/data/kisan.sqlite`
 
 ---
@@ -72,7 +68,7 @@ Change both passwords before this is public.
 PORT=5000
 CLIENT_ORIGIN=http://localhost:5173
 JWT_SECRET=<long random string>
-ORDER_NOTIFICATION_EMAIL=business615@gmail.com
+ORDER_NOTIFICATION_EMAIL=buisnees615@gmail.com
 ADMIN_EMAIL=admin@kisanagro.com
 ADMIN_PASSWORD=<strong password>
 ```
@@ -97,9 +93,19 @@ SMTP_PASS=the-16-character-app-password
 SMTP_FROM=KisanAgro <your-sending-address@gmail.com>
 ```
 
-`ORDER_NOTIFICATION_EMAIL` is the **recipient** (`business615@gmail.com`). `SMTP_USER` is the account that **sends** — they can be different. Any SMTP provider works (Brevo, Zoho, Mailgun, Amazon SES); Gmail has daily sending limits, so move to a transactional provider once order volume grows.
+`ORDER_NOTIFICATION_EMAIL` is the **recipient** (`buisnees615@gmail.com`). `SMTP_USER` is the account that **sends** — they can be different. Any SMTP provider works (Brevo, Zoho, Mailgun, Amazon SES); Gmail has daily sending limits, so move to a transactional provider once order volume grows.
 
 Check `GET /api/health` or the admin **Overview → Recent order emails** to see whether email is configured and whether sends succeed.
+
+### n8n Webhook Integration (optional)
+
+Every placed order also triggers `N8N_ORDER_WEBHOOK_URL` (if set in `server/.env`) with the order details, `recipientEmail` (`buisnees615@gmail.com`), `subject`, `textSummary`, and `htmlSummary`:
+
+1. Start n8n (`n8n start`, default `http://localhost:5678`).
+2. Import `n8n/order-email-workflow.json` into n8n.
+3. Open the **Send Order Email (Gmail)** node and connect your Gmail credential.
+4. Toggle the workflow **Active** so `/webhook/kisanagro-order` accepts production webhooks.
+5. Set `N8N_ORDER_WEBHOOK_URL=http://localhost:5678/webhook/kisanagro-order` in `server/.env`.
 
 ---
 
@@ -122,8 +128,6 @@ Stock is decremented in the same database transaction that creates the order, wi
 | POST | `/api/auth/register`, `/api/auth/login` | — | Account + JWT |
 | GET | `/api/auth/me` | user | Session check |
 | GET | `/api/products`, `/api/products/:id` | — | Catalog |
-| POST | `/api/chat/diagnose`, `/api/chat/message` | optional | AI crop doctor |
-| GET | `/api/chat/history` | user | Diagnosis history |
 | POST | `/api/orders` | user | Place order (recomputes prices, decrements stock, emails store) |
 | GET | `/api/orders/my-orders`, `/api/orders/:id` | user | Own orders only |
 | PATCH | `/api/orders/:id/cancel` | user | Cancel + restock |
@@ -188,17 +192,17 @@ Mini5-main/
 ├── client/                     # React 19 + Vite + Tailwind storefront
 │   ├── public/                 # favicon, placeholder image
 │   └── src/
-│       ├── components/         # Navbar, Footer, ProductCard, ChatbotWindow...
+│       ├── components/         # Navbar, Footer, ProductCard, ProtectedRoute...
 │       ├── context/            # Auth, Cart, Language
 │       ├── data/               # translations.js, storeInfo.js
 │       ├── pages/              # Home, Shop, ProductDetail, Cart, OrderDetail,
 │       │                       # Dashboard, Admin, InfoPages, Login, Register
 │       └── services/api.js
 ├── server/
-│   ├── controllers/            # auth + diagnosis
-│   ├── data/                   # products.json (seed), localizedDiseases.json, kisan.sqlite
+│   ├── controllers/            # auth
+│   ├── data/                   # products.json (seed), kisan.sqlite
 │   ├── middleware/             # JWT auth + requireAdmin
-│   ├── routes/                 # auth, products, orders, admin, chatbot
+│   ├── routes/                 # auth, products, orders, admin
 │   ├── services/mailer.js      # SMTP + order email templates
 │   ├── utils/                  # product + order helpers
 │   ├── db.js                   # schema, migrations, stock transactions

@@ -79,6 +79,7 @@ export default function Register() {
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder="farmer@kisan.com"
@@ -121,6 +122,7 @@ export default function Register() {
               <input
                 type="password"
                 required
+                autoComplete="new-password"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 placeholder="••••••••"

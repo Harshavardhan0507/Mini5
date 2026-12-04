@@ -25,6 +25,7 @@ import {
 import { normalizeProductInput, rowToProduct } from '../utils/products.js';
 import { formatOrder, ORDER_STATUSES, PAYMENT_STATUSES } from '../utils/orders.js';
 import { sendNewOrderEmail, sendOrderStatusEmail } from '../services/mailer.js';
+import { triggerOrderWebhook } from '../services/n8n.js';
 
 const router = Router();
 
@@ -277,18 +278,27 @@ router.post('/orders/:id/notify', async (req, res) => {
     }
 
     const formatted = formatOrder(found.order, found.items, found.customer);
-    const result = await sendNewOrderEmail({
-      order: formatted,
-      items: formatted.items,
-      customer: found.customer
-    });
+    const [result, n8nResult] = await Promise.all([
+      sendNewOrderEmail({
+        order: formatted,
+        items: formatted.items,
+        customer: found.customer
+      }),
+      triggerOrderWebhook({
+        order: formatted,
+        items: formatted.items,
+        customer: found.customer
+      })
+    ]);
+    const sent = Boolean(result.sent || n8nResult.triggered);
 
     return res.json({
       success: true,
-      sent: result.sent,
-      message: result.sent
-        ? 'Order email sent to the store inbox.'
-        : 'Email was not sent. Check the SMTP settings and the email log.'
+      sent,
+      n8n: n8nResult,
+      message: sent
+        ? 'Order notification sent to the store inbox.'
+        : 'Email was not sent. Check SMTP or n8n webhook settings and the email log.'
     });
   } catch (error) {
     console.error('Admin order notify error:', error);

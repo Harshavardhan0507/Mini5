@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchProducts } from '../services/api';
 import ProductCard from '../components/ProductCard';
-import { Bot, Sprout, ShieldCheck, Languages, ArrowRight, Zap, Sparkles } from 'lucide-react';
+import { Sprout, ShieldCheck, Languages, ArrowRight, Zap } from 'lucide-react';
 
 // Field photography pool — a random selection is shown on every visit.
 const FIELD_PHOTOS = [
@@ -67,18 +67,10 @@ export default function Home() {
               {/* CTAs */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                 <Link
-                  to="/chatbot"
+                  to="/shop"
                   className="flex items-center justify-center gap-2 px-6 py-3.5 bg-agro-600 hover:bg-agro-700 active:scale-98 text-white rounded-xl font-bold shadow-md transition"
                 >
-                  <Bot className="w-5 h-5" />
-                  <span>{t.home.scanBtn}</span>
-                </Link>
-
-                <Link
-                  to="/shop"
-                  className="flex items-center justify-center gap-2 px-6 py-3.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 rounded-xl font-bold shadow-xs transition"
-                >
-                  <Sprout className="w-5 h-5 text-agro-600" />
+                  <Sprout className="w-5 h-5" />
                   <span>{t.home.shopBtn}</span>
                 </Link>
               </div>
@@ -90,22 +82,21 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Right Visual Card — clearly labelled sample diagnosis */}
+            {/* Right Visual Card — Storefront Highlight */}
             <div className="lg:col-span-5 relative">
               <div className="relative mx-auto max-w-md bg-white rounded-3xl p-5 shadow-xl border border-slate-200">
                 <div className="relative rounded-2xl overflow-hidden aspect-4/3 mb-4">
                   <img
                     src="https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=700&q=80"
-                    alt="Sample crop leaf diagnosis"
+                    alt="Healthy green crop field"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent flex items-end p-4">
                     <div className="text-white">
-                      {/* Clearly labelled SAMPLE — not a real live diagnosis */}
-                      <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-slate-600 rounded-md">
-                        Sample Demo
+                      <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-agro-600 rounded-md">
+                        Certified Inputs
                       </span>
-                      <h4 className="text-sm font-bold mt-1">ఆకు మచ్చల తెగులు (Telugu Diagnosis)</h4>
+                      <h4 className="text-sm font-bold mt-1">NPK, Bio-Nutrients &amp; Micronutrients</h4>
                     </div>
                   </div>
                 </div>
@@ -113,19 +104,19 @@ export default function Home() {
                 <div className="space-y-3">
                   <div className="p-3 bg-agro-50 rounded-xl border border-agro-200/80">
                     <div className="flex items-center justify-between text-xs font-bold text-agro-900 mb-1">
-                      <span>Sample Recommendation:</span>
-                      <span className="text-agro-700">Copper Oxychloride 50% WP</span>
+                      <span>Featured Crop Nutrition:</span>
+                      <span className="text-agro-700">NPK 19:19:19 &amp; Bio-Neem</span>
                     </div>
                     <p className="text-[11px] text-agro-800">
-                      This is a demo card. Upload your own leaf photo for a real diagnosis.
+                      Every product lists exact dosage, target crops, and pack sizes for direct village delivery.
                     </p>
                   </div>
 
                   <Link
-                    to="/chatbot"
+                    to="/shop"
                     className="w-full py-2.5 bg-agro-600 hover:bg-agro-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
                   >
-                    <span>Diagnose Your Plant</span>
+                    <span>Browse All Fertilizers</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -231,29 +222,6 @@ export default function Home() {
               />
             </div>
           ))}
-        </div>
-      </section>
-
-      {/* AI Doctor Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-gradient-to-r from-agro-900 to-agro-800 text-white rounded-3xl p-8 sm:p-12 shadow-xl flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="space-y-4 max-w-xl">
-            <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-amber-300">
-              <Sparkles className="w-3.5 h-3.5" /> 24/7 Agro AI Support
-            </span>
-            <h3 className="text-2xl sm:text-4xl font-black tracking-tight">
-              Have a sick crop or yellow leaves?
-            </h3>
-            <p className="text-sm sm:text-base text-agro-100/90 leading-relaxed">
-              Take a photo with your mobile phone, upload it, and receive an instant diagnosis in Telugu, Kannada, Hindi, or English.
-            </p>
-          </div>
-          <Link
-            to="/chatbot"
-            className="px-8 py-4 bg-white text-agro-900 hover:bg-agro-50 active:scale-95 rounded-2xl font-black text-sm shadow-lg transition shrink-0"
-          >
-            Launch AI Crop Doctor
-          </Link>
         </div>
       </section>
     </div>

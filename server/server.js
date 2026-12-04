@@ -1,14 +1,12 @@
+import './env.js';
 import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-
-dotenv.config();
 
 // Fail fast on startup if critical security environment variables are missing (in production non-Vercel)
 if (!process.env.JWT_SECRET) {
@@ -25,11 +23,11 @@ if (!process.env.JWT_SECRET) {
 
 import authRoutes from './routes/auth.js';
 import productRoutes from './routes/products.js';
-import chatbotRoutes from './routes/chatbot.js';
 import orderRoutes from './routes/orders.js';
 import adminRoutes from './routes/admin.js';
 import { seedDatabase } from './seed.js';
 import { getMailerStatus } from './services/mailer.js';
+import { getN8nStatus } from './services/n8n.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -90,7 +88,7 @@ app.use(compression());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// Serve uploaded plant photos statically
+// Serve uploaded product images statically
 const uploadsDir = process.env.UPLOADS_DIR || (process.env.VERCEL ? '/tmp/uploads' : path.join(__dirname, 'uploads'));
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
@@ -112,21 +110,24 @@ const authLimiter = rateLimit({
 // API Routes
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/products', productRoutes);
-app.use('/api/chat', chatbotRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
   const mailer = getMailerStatus();
+  const n8n = getN8nStatus();
   res.json({
     status: 'online',
-    service: 'Kisan Fertilizer Shop & Multilingual AI Agro Doctor API',
+    service: 'KisanAgro Fertilizer Store API',
     version: '2.1.0',
     db: 'SQLite (WAL Mode)',
     orderNotifications: mailer.configured
       ? `email (${mailer.recipient})`
-      : `email not configured — logging to admin panel (${mailer.recipient})`,
+      : n8n.configured
+        ? `n8n webhook (${n8n.webhookUrl} -> ${mailer.recipient})`
+        : `email not configured — logging to admin panel (${mailer.recipient})`,
+    n8nWebhook: n8n.configured ? n8n.webhookUrl : 'not configured',
     timestamp: new Date().toISOString()
   });
 });
@@ -169,6 +170,7 @@ try {
 // On Vercel, the default exported Express app is managed by Vercel serverless / fluid compute.
 if (!process.env.VERCEL) {
   const mailer = getMailerStatus();
+  const n8n = getN8nStatus();
   app.listen(PORT, () => {
     console.log(`🌾 KisanAgro Backend Server running on http://localhost:${PORT}`);
     console.log(`🔒 Security active: Helmet headers, CORS allowlist, Rate limiting, SQLite persistence`);
@@ -177,6 +179,9 @@ if (!process.env.VERCEL) {
         ? `📧 New orders are emailed to ${mailer.recipient} via ${mailer.host}`
         : `📭 SMTP not configured — orders are saved and recorded in the email log (target ${mailer.recipient})`
     );
+    if (n8n.configured) {
+      console.log(`🔗 n8n order webhook active: ${n8n.webhookUrl} (recipient ${mailer.recipient})`);
+    }
   });
 }
 

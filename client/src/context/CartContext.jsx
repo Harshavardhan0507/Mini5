@@ -10,8 +10,12 @@ export function CartProvider({ children }) {
   const [cart, setCart] = useState(() => {
     try {
       const saved = localStorage.getItem('kisan_cart');
-      return saved ? JSON.parse(saved) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((item) => item?.product?.id && Number.isFinite(Number(item.quantity)) && item.quantity > 0)
+        : [];
     } catch {
+      localStorage.removeItem('kisan_cart');
       return [];
     }
   });

@@ -6,7 +6,7 @@
 export const STORE_INFO = {
   brand: 'KisanAgro',
   legalName: 'KisanAgro Agro Store',
-  email: 'business615@gmail.com',
+  email: 'buisnees615@gmail.com',
   phone: '',
   address: 'Dhone, Andhra Pradesh, India',
   supportHours: 'Monday to Saturday, 9:00 AM to 6:00 PM IST',
