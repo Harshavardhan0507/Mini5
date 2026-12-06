@@ -32,7 +32,14 @@ export function formatOrder(row, items, customer) {
       pincode: row.shippingPincode || ''
     },
     customer: customer
-      ? { id: customer.id, name: customer.name, email: customer.email, phone: customer.phone }
+      ? {
+          id: customer.id,
+          name: customer.name,
+          email: customer.email,
+          phone: customer.phone,
+          farmLocation: customer.farmLocation,
+          role: customer.role
+        }
       : undefined,
     items: items.map((item) => ({
       ...item,

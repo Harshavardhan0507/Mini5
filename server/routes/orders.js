@@ -12,7 +12,7 @@ import {
 } from '../db.js';
 import { PAYMENT_METHODS, paymentStatusFor, formatOrder } from '../utils/orders.js';
 import { rowToProduct } from '../utils/products.js';
-import { sendNewOrderEmail, sendOrderStatusEmail } from '../services/mailer.js';
+import { sendNewOrderEmail, sendOrderConfirmationEmail, sendOrderStatusEmail } from '../services/mailer.js';
 import { triggerOrderWebhook } from '../services/n8n.js';
 
 const router = Router();
@@ -160,9 +160,14 @@ router.post('/', requireAuth, async (req, res) => {
     const savedOrder = getOrderByIdStmt.get(orderData.id);
     const formatted = formatOrder(savedOrder, getOrderItemsByOrderStmt.all(orderData.id), req.user);
 
-    // Notify the store inbox via SMTP and/or n8n webhook. A notification problem never fails the order itself.
-    const [emailNotification, n8nNotification] = await Promise.all([
+    // Notify both the business inbox and the customer via SMTP and/or n8n webhook. A notification problem never fails the order itself.
+    const [emailNotification, customerConfirmation, n8nNotification] = await Promise.all([
       sendNewOrderEmail({
+        order: formatted,
+        items: formatted.items,
+        customer: req.user
+      }),
+      sendOrderConfirmationEmail({
         order: formatted,
         items: formatted.items,
         customer: req.user
@@ -176,6 +181,8 @@ router.post('/', requireAuth, async (req, res) => {
 
     const notification = {
       ...emailNotification,
+      customerEmailSent: Boolean(customerConfirmation.sent),
+      customerEmailReason: customerConfirmation.reason || null,
       n8n: n8nNotification,
       sent: Boolean(emailNotification.sent || n8nNotification.triggered)
     };

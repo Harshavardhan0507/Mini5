@@ -23,7 +23,7 @@ export function getN8nStatus() {
 
 /**
  * Trigger the n8n workflow webhook after an order is placed so n8n can
- * deliver the order email to ORDER_RECIPIENT (buisnees615@gmail.com).
+ * deliver the order email to ORDER_RECIPIENT (harshavardhankolli075@gmail.com).
  * Never throws: a webhook error must not fail the customer's order.
  */
 export async function triggerOrderWebhook({ order, items, customer }) {

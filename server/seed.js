@@ -1,3 +1,4 @@
+import './env.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -15,8 +16,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const productsPath = path.join(__dirname, 'data/products.json');
 
-const DEMO_EMAIL = 'farmer.harsha@kisan.com';
-const DEMO_PASSWORD = 'kisan1234';
+const REGULAR_USER_EMAIL = 'farmer.harsha@kisan.com';
+const REGULAR_USER_PASSWORD = process.env.REGULAR_USER_PASSWORD || 'kisan1234';
+const BUSINESS_EMAIL = (process.env.ADMIN_EMAIL || 'harshavardhankolli075@gmail.com').trim().toLowerCase();
+const BUSINESS_PASSWORD = process.env.ADMIN_PASSWORD || 'Business@Kisan2026';
 
 async function seedProducts() {
   const existing = db.prepare('SELECT COUNT(*) as count FROM products').get().count;
@@ -53,13 +56,10 @@ async function seedProducts() {
 }
 
 async function seedAdmin() {
-  const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD;
+  const adminEmail = BUSINESS_EMAIL;
+  const adminPassword = BUSINESS_PASSWORD;
 
   if (!adminEmail || !adminPassword) {
-    if (process.env.NODE_ENV !== 'production') {
-      console.warn('⚠️  ADMIN_EMAIL / ADMIN_PASSWORD not set — no admin account was created.');
-    }
     return;
   }
   if (adminPassword.length < 8) {
@@ -70,23 +70,48 @@ async function seedAdmin() {
   if (existing) {
     if (existing.role !== 'admin') {
       updateUserRole.run({ role: 'admin', id: existing.id });
-      console.log(`✅ Promoted existing account ${adminEmail} to admin.`);
+      console.log(`✅ Promoted existing account ${adminEmail} to business/admin.`);
     }
     return;
   }
 
   const salt = await bcrypt.genSalt(10);
   insertUser.run({
-    id: 'usr_admin_1',
-    name: 'Store Admin',
+    id: 'usr_business_1',
+    name: 'Harshavardhan (Business)',
     email: adminEmail,
     password: await bcrypt.hash(adminPassword, salt),
     phone: '',
-    farmLocation: 'Guntur, Andhra Pradesh',
+    farmLocation: 'Dhone, Andhra Pradesh',
     role: 'admin',
     createdAt: new Date().toISOString()
   });
-  console.log(`✅ Admin account created: ${adminEmail}`);
+  console.log(`✅ Business account created: ${adminEmail}`);
+}
+
+async function seedRegularUser() {
+  const existing = getUserByEmail.get(REGULAR_USER_EMAIL);
+  if (existing) {
+    if (existing.role !== 'customer') {
+      updateUserRole.run({ role: 'customer', id: existing.id });
+    }
+    return existing;
+  }
+
+  console.log(`🌱 Seeding regular farmer account (${REGULAR_USER_EMAIL}) into SQLite...`);
+  const salt = await bcrypt.genSalt(10);
+  insertUser.run({
+    id: 'usr_demo_1',
+    name: 'Harshavardhan (Farmer)',
+    email: REGULAR_USER_EMAIL,
+    password: await bcrypt.hash(REGULAR_USER_PASSWORD, salt),
+    phone: '9849012345',
+    farmLocation: 'Andhra Pradesh, India',
+    role: 'customer',
+    createdAt: new Date().toISOString()
+  });
+  console.log(`✅ Regular user account seeded: ${REGULAR_USER_EMAIL}`);
+  return getUserByEmail.get(REGULAR_USER_EMAIL);
 }
 
 async function seedDemoFarmer() {
@@ -94,25 +119,10 @@ async function seedDemoFarmer() {
     return;
   }
 
-  const existing = getUserByEmail.get(DEMO_EMAIL);
-  if (!existing) {
-    console.log('🌱 Seeding demo farmer account into SQLite...');
-    const salt = await bcrypt.genSalt(10);
+  const farmer = await seedRegularUser();
+  if (!farmer) return;
 
-    insertUser.run({
-      id: 'usr_demo_1',
-      name: 'Harshavardhan (Farmer)',
-      email: DEMO_EMAIL,
-      password: await bcrypt.hash(DEMO_PASSWORD, salt),
-      phone: '9849012345',
-      farmLocation: 'Andhra Pradesh, India',
-      role: 'customer',
-      createdAt: new Date().toISOString()
-    });
-    console.log(`✅ Demo account seeded: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
-  }
-
-  const existingOrders = getOrdersByUserStmt.all('usr_demo_1');
+  const existingOrders = getOrdersByUserStmt.all(farmer.id);
   if (existingOrders.length > 0) return;
 
   const products = db.prepare('SELECT id, name, price FROM products').all();
@@ -127,7 +137,7 @@ async function seedDemoFarmer() {
   }
 
   const demoBase = {
-    userId: 'usr_demo_1',
+    userId: farmer.id,
     shippingName: 'Harshavardhan',
     shippingPhone: '9849012345',
     shippingAddress: 'Plot 14, Green Fields Farm, Guntur',
@@ -178,7 +188,8 @@ async function seedDemoFarmer() {
 export async function seedDatabase() {
   await seedProducts();
   await seedAdmin();
-  // Demo data must never stop a real server from booting
+  await seedRegularUser();
+  // Demo orders must never stop a real server from booting
   await seedDemoFarmer().catch((error) => {
     console.warn('Demo data seeding skipped:', error.message);
   });

@@ -110,7 +110,21 @@ db.exec(`
     phone TEXT,
     farm_location TEXT,
     role TEXT NOT NULL DEFAULT 'customer',
+    last_login_at TEXT,
+    login_count INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS logins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT,
+    email TEXT NOT NULL,
+    role TEXT,
+    status TEXT NOT NULL DEFAULT 'success',
+    ip_address TEXT,
+    user_agent TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
   );
 
   CREATE TABLE IF NOT EXISTS products (
@@ -176,6 +190,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
   CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
   CREATE INDEX IF NOT EXISTS idx_products_active ON products(is_active);
+  CREATE INDEX IF NOT EXISTS idx_logins_user ON logins(user_id);
+  CREATE INDEX IF NOT EXISTS idx_logins_created ON logins(created_at);
 `);
 
 /**
@@ -191,6 +207,8 @@ function ensureColumn(table, column, definition) {
 
 // Migrations for databases created before these features existed
 ensureColumn('users', 'role', "TEXT NOT NULL DEFAULT 'customer'");
+ensureColumn('users', 'last_login_at', 'TEXT');
+ensureColumn('users', 'login_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('products', 'rating', 'REAL NOT NULL DEFAULT 4.5');
 ensureColumn('orders', 'subtotal', 'REAL');
 ensureColumn('orders', 'shipping_fee', 'REAL NOT NULL DEFAULT 0');
@@ -203,7 +221,9 @@ ensureColumn('orders', 'updated_at', 'TEXT');
 // User queries
 export const getUserByEmail = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)');
 export const getUserById = db.prepare(`
-  SELECT id, name, email, phone, farm_location as farmLocation, role, created_at as createdAt
+  SELECT id, name, email, phone, farm_location as farmLocation, role,
+    last_login_at as lastLoginAt, COALESCE(login_count, 0) as loginCount,
+    created_at as createdAt
   FROM users WHERE id = ?
 `);
 export const insertUser = db.prepare(`
@@ -211,9 +231,31 @@ export const insertUser = db.prepare(`
   VALUES (@id, @name, @email, @password, @phone, @farmLocation, @role, @createdAt)
 `);
 export const updateUserRole = db.prepare('UPDATE users SET role = @role WHERE id = @id');
+export const recordUserLoginStmt = db.prepare(`
+  UPDATE users SET last_login_at = @now, login_count = COALESCE(login_count, 0) + 1 WHERE id = @id
+`);
+export const insertLoginLogStmt = db.prepare(`
+  INSERT INTO logins (user_id, email, role, status, ip_address, user_agent, created_at)
+  VALUES (@userId, @email, @role, @status, @ipAddress, @userAgent, @createdAt)
+`);
+export const listLoginsStmt = db.prepare(`
+  SELECT l.id, l.user_id as userId, u.name as userName, l.email, l.role, l.status,
+    l.ip_address as ipAddress, l.user_agent as userAgent, l.created_at as createdAt
+  FROM logins l
+  LEFT JOIN users u ON u.id = l.user_id
+  ORDER BY l.id DESC
+  LIMIT 100
+`);
 export const listUsersStmt = db.prepare(`
-  SELECT u.id, u.name, u.email, u.phone, u.farm_location as farmLocation, u.role, u.created_at as createdAt,
-    (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) as orderCount
+  SELECT u.id, u.name, u.email, u.phone, u.farm_location as farmLocation, u.role,
+    u.last_login_at as lastLoginAt, COALESCE(u.login_count, 0) as loginCount,
+    u.created_at as createdAt,
+    (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) as orderCount,
+    (SELECT COALESCE(SUM(o.total_amount), 0) FROM orders o WHERE o.user_id = u.id AND o.status != 'Cancelled') as totalSpent,
+    (
+      SELECT o.shipping_address || CASE WHEN o.shipping_pincode IS NOT NULL AND o.shipping_pincode != '' THEN ', PIN ' || o.shipping_pincode ELSE '' END
+      FROM orders o WHERE o.user_id = u.id ORDER BY o.created_at DESC LIMIT 1
+    ) as lastOrderAddress
   FROM users u
   ORDER BY u.created_at DESC
 `);
@@ -400,5 +442,6 @@ export const countLowStockStmt = db.prepare(
 export const countOpenOrdersStmt = db.prepare(
   "SELECT COUNT(*) as count FROM orders WHERE status IN ('Confirmed', 'Packed')"
 );
+export const countLoginsStmt = db.prepare("SELECT COUNT(*) as count FROM logins WHERE status IN ('success', 'registered')");
 
 export default db;

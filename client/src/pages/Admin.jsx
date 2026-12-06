@@ -5,6 +5,8 @@ import {
   fetchAdminStats,
   fetchAdminProducts,
   fetchAdminOrders,
+  fetchAdminCustomers,
+  fetchAdminLogins,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -27,7 +29,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   IndianRupee,
-  Users
+  Users,
+  MapPin,
+  LogIn
 } from 'lucide-react';
 
 const ORDER_STATUSES = ['Confirmed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
@@ -91,12 +95,32 @@ function formatDate(value) {
   return value ? new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—';
 }
 
+function formatDateTime(value) {
+  if (!value) return 'Never';
+  return new Date(value).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function formatOrderAddress(order) {
+  const addr = typeof order.shippingAddress === 'object' ? order.shippingAddress?.address : order.shippingAddress;
+  const pin = order.shippingAddress?.pincode || order.shippingPincode;
+  if (!addr && !pin) return '—';
+  return `${addr || ''}${pin ? ` — PIN ${pin}` : ''}`;
+}
+
 export default function Admin() {
   const { user, loading: authLoading } = useAuth();
   const [tab, setTab] = useState('overview');
   const [stats, setStats] = useState(null);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [logins, setLogins] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(null);
@@ -108,16 +132,20 @@ export default function Admin() {
     setLoading(true);
     setError('');
     try {
-      const [statsRes, productsRes, ordersRes] = await Promise.all([
+      const [statsRes, productsRes, ordersRes, customersRes, loginsRes] = await Promise.all([
         fetchAdminStats(),
         fetchAdminProducts(),
-        fetchAdminOrders()
+        fetchAdminOrders(),
+        fetchAdminCustomers(),
+        fetchAdminLogins()
       ]);
       if (statsRes.success) setStats(statsRes);
       if (productsRes.success) setProducts(productsRes.products);
       if (ordersRes.success) setOrders(ordersRes.orders);
+      if (customersRes.success) setCustomers(customersRes.customers);
+      if (loginsRes.success) setLogins(loginsRes.logins);
       if (!statsRes.success || !productsRes.success || !ordersRes.success) {
-        setError(statsRes.message || productsRes.message || ordersRes.message || 'Could not load admin data.');
+        setError(statsRes.message || productsRes.message || ordersRes.message || 'Could not load business data.');
       }
     } catch {
       setError('Could not reach the server.');
@@ -247,9 +275,12 @@ export default function Admin() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900">Store admin</h1>
+          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-agro-100 text-agro-800 text-[11px] font-bold mb-1">
+            Business Account Dashboard
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900">Business Dashboard & Orders</h1>
           <p className="text-xs text-slate-500">
-            Signed in as {user.email} • orders are emailed to the store inbox
+            Signed in as {user.email} • order notifications & customer accounts overview
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -292,7 +323,8 @@ export default function Admin() {
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         {[
           { id: 'overview', label: 'Overview', icon: BarChart3 },
-          { id: 'orders', label: `Orders (${orders.length})`, icon: ClipboardList },
+          { id: 'orders', label: `Orders Placed (${orders.length})`, icon: ClipboardList },
+          { id: 'accounts', label: `Accounts & Logins (${customers.length})`, icon: Users },
           { id: 'products', label: `Products (${products.length})`, icon: Boxes }
         ].map((item) => (
           <button
@@ -315,9 +347,9 @@ export default function Admin() {
         <>
           {tab === 'overview' && stats && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
                 {[
-                  { label: 'Orders', value: stats.stats.orders, icon: ClipboardList, tone: 'bg-blue-50 text-blue-700' },
+                  { label: 'Orders placed', value: stats.stats.orders, icon: ClipboardList, tone: 'bg-blue-50 text-blue-700' },
                   {
                     label: 'Revenue',
                     value: `₹${Number(stats.stats.revenue).toLocaleString('en-IN')}`,
@@ -325,7 +357,8 @@ export default function Admin() {
                     tone: 'bg-emerald-50 text-emerald-700'
                   },
                   { label: 'Open orders', value: stats.stats.openOrders, icon: Boxes, tone: 'bg-amber-50 text-amber-700' },
-                  { label: 'Customers', value: stats.stats.customers, icon: Users, tone: 'bg-indigo-50 text-indigo-700' },
+                  { label: 'Accounts', value: stats.stats.customers, icon: Users, tone: 'bg-indigo-50 text-indigo-700' },
+                  { label: 'Logins tracked', value: stats.stats.logins ?? 0, icon: LogIn, tone: 'bg-teal-50 text-teal-700' },
                   { label: 'Low stock', value: stats.stats.lowStock, icon: AlertTriangle, tone: 'bg-rose-50 text-rose-700' }
                 ].map((card) => (
                   <div key={card.label} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
@@ -340,19 +373,38 @@ export default function Admin() {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-                  <h2 className="text-sm font-bold text-slate-900">Recent orders</h2>
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-slate-900">Recent orders placed (account & address)</h2>
+                    <button
+                      type="button"
+                      onClick={() => setTab('orders')}
+                      className="text-xs font-bold text-agro-600 hover:underline"
+                    >
+                      View all ({orders.length})
+                    </button>
+                  </div>
                   {stats.recentOrders.length === 0 ? (
                     <p className="text-xs text-slate-500">No orders yet.</p>
                   ) : (
                     <div className="divide-y divide-slate-100">
                       {stats.recentOrders.map((order) => (
-                        <div key={order.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-                          <div className="min-w-0">
-                            <Link to={`/orders/${order.id}`} className="font-bold text-slate-900 hover:text-agro-700 font-mono">
-                              {order.id}
-                            </Link>
-                            <div className="text-slate-500 truncate">
-                              {order.customer?.name || order.shippingName} • {formatDate(order.createdAt)}
+                        <div key={order.id} className="py-3 flex items-start justify-between gap-3 text-xs">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <Link to={`/orders/${order.id}`} className="font-bold text-slate-900 hover:text-agro-700 font-mono">
+                                {order.id}
+                              </Link>
+                              <span className="text-[10px] text-slate-400">{formatDate(order.createdAt)}</span>
+                            </div>
+                            <div className="text-slate-700 font-semibold truncate">
+                              {order.customer?.name || order.shippingName}
+                              {order.customer?.email ? (
+                                <span className="font-normal text-slate-500"> ({order.customer.email})</span>
+                              ) : null}
+                            </div>
+                            <div className="text-[11px] text-slate-500 flex items-start gap-1">
+                              <MapPin className="w-3 h-3 text-agro-600 shrink-0 mt-0.5" />
+                              <span>{formatOrderAddress(order)}</span>
                             </div>
                           </div>
                           <div className="text-right shrink-0">
@@ -401,6 +453,52 @@ export default function Admin() {
                 </div>
               </div>
 
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-agro-600" /> Accounts placed & addresses
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setTab('accounts')}
+                    className="text-xs font-bold text-agro-600 hover:underline"
+                  >
+                    Accounts & logins ({customers.length})
+                  </button>
+                </div>
+                {customers.length === 0 ? (
+                  <p className="text-xs text-slate-500">No accounts found.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    {customers.slice(0, 6).map((account) => (
+                      <div key={account.id} className="border border-slate-100 rounded-xl p-3 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 truncate">{account.name}</span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              account.role === 'admin'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {account.role === 'admin' ? 'Business' : 'Regular user'}
+                          </span>
+                        </div>
+                        <div className="text-slate-600 truncate">{account.email}</div>
+                        <div className="text-[11px] text-slate-500 flex items-start gap-1">
+                          <MapPin className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+                          <span>{account.lastOrderAddress || account.farmLocation || 'No address saved'}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1">
+                          <span>{account.orderCount || 0} order(s) placed</span>
+                          <span>{account.loginCount || 0} login(s)</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {lowStock.length > 0 && (
                 <div className="bg-white border border-rose-200 rounded-2xl p-5 space-y-2">
                   <h2 className="text-sm font-bold text-rose-800 flex items-center gap-1.5">
@@ -416,6 +514,120 @@ export default function Admin() {
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {tab === 'accounts' && (
+            <div className="space-y-6">
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto">
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Registered Accounts & Placed Order Addresses</h2>
+                    <p className="text-[11px] text-slate-500">
+                      Every user account stored in SQLite, their orders placed, delivery address, and login count.
+                    </p>
+                  </div>
+                </div>
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 text-left">
+                    <tr>
+                      <th className="p-3">Account</th>
+                      <th className="p-3">Role</th>
+                      <th className="p-3">Phone & Farm Location</th>
+                      <th className="p-3">Latest Order Address</th>
+                      <th className="p-3 text-right">Orders Placed</th>
+                      <th className="p-3 text-right">Logins</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {customers.map((account) => (
+                      <tr key={account.id} className="border-t border-slate-100 align-top">
+                        <td className="p-3">
+                          <div className="font-bold text-slate-900">{account.name}</div>
+                          <div className="text-slate-600">{account.email}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">{account.id}</div>
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              account.role === 'admin'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {account.role === 'admin' ? 'Business Account' : 'Regular User'}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <div className="text-slate-700">{account.phone || '—'}</div>
+                          <div className="text-[11px] text-slate-500">{account.farmLocation || '—'}</div>
+                        </td>
+                        <td className="p-3 max-w-[260px] text-slate-600">
+                          {account.lastOrderAddress || <span className="text-slate-400">No orders placed yet</span>}
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="font-bold text-slate-900">{account.orderCount || 0}</div>
+                          <div className="text-[10px] text-slate-500">
+                            ₹{Number(account.totalSpent || 0).toLocaleString('en-IN')}
+                          </div>
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="font-bold text-slate-900">{account.loginCount || 0}</div>
+                          <div className="text-[10px] text-slate-400">{formatDateTime(account.lastLoginAt)}</div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto">
+                <div className="px-4 py-3 border-b border-slate-100">
+                  <h2 className="text-sm font-bold text-slate-900">Login History Maintained in Database</h2>
+                  <p className="text-[11px] text-slate-500">Recent authentication events recorded in SQLite.</p>
+                </div>
+                {logins.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500">No login events recorded yet.</div>
+                ) : (
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50 text-slate-500 text-left">
+                      <tr>
+                        <th className="p-3">Time</th>
+                        <th className="p-3">Account</th>
+                        <th className="p-3">Role</th>
+                        <th className="p-3">Status</th>
+                        <th className="p-3">IP Address</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {logins.map((entry) => (
+                        <tr key={entry.id} className="border-t border-slate-100">
+                          <td className="p-3 text-slate-600 whitespace-nowrap">{formatDateTime(entry.createdAt)}</td>
+                          <td className="p-3">
+                            <div className="font-semibold text-slate-800">{entry.userName || 'Unknown'}</div>
+                            <div className="text-[11px] text-slate-500">{entry.email}</div>
+                          </td>
+                          <td className="p-3 text-slate-600">
+                            {entry.role === 'admin' ? 'Business Account' : entry.role || '—'}
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                entry.status === 'failed'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {entry.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-[11px] font-mono text-slate-500">{entry.ipAddress || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
             </div>
           )}
 
@@ -512,7 +724,8 @@ export default function Admin() {
                     <thead className="bg-slate-50 text-slate-500 text-left">
                       <tr>
                         <th className="p-3">Order</th>
-                        <th className="p-3">Customer</th>
+                        <th className="p-3">Account Placed</th>
+                        <th className="p-3">Delivery Address</th>
                         <th className="p-3 text-right">Total</th>
                         <th className="p-3">Status</th>
                         <th className="p-3">Payment</th>
@@ -533,11 +746,18 @@ export default function Admin() {
                           </td>
                           <td className="p-3">
                             <div className="font-semibold text-slate-800">{order.customer?.name || order.shippingName}</div>
-                            <div className="text-[10px] text-slate-500">{order.shippingPhone}</div>
-                            <div className="text-[10px] text-slate-400 max-w-[180px]">
-                              {order.shippingAddress?.address || order.shippingAddress}
-                              {order.shippingAddress?.pincode ? ` — ${order.shippingAddress.pincode}` : ''}
+                            <div className="text-[11px] text-agro-700 font-medium">{order.customer?.email || '—'}</div>
+                            <div className="text-[10px] text-slate-500">{order.customer?.phone || order.shippingPhone}</div>
+                            {order.customer?.farmLocation && (
+                              <div className="text-[10px] text-slate-400">Account location: {order.customer.farmLocation}</div>
+                            )}
+                          </td>
+                          <td className="p-3 max-w-[240px]">
+                            <div className="font-semibold text-slate-800">
+                              {order.shippingAddress?.name || order.shippingName}
                             </div>
+                            <div className="text-[11px] text-slate-600">{formatOrderAddress(order)}</div>
+                            <div className="text-[10px] text-slate-500">{order.shippingPhone}</div>
                           </td>
                           <td className="p-3 text-right font-bold">₹{order.totalAmount}</td>
                           <td className="p-3">

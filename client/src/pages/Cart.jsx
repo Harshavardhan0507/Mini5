@@ -128,7 +128,9 @@ export default function Cart() {
           <p className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-agro-600 shrink-0" />
             {notification?.sent
-              ? `A copy of this order has been emailed to ${STORE_INFO.email}.`
+              ? `Order details emailed to ${STORE_INFO.email}${
+                  notification?.customerEmailSent && user?.email ? ` and confirmed to ${user.email}` : ''
+                }.`
               : 'Your order is saved and waiting for the store team.'}
           </p>
           <p className="flex items-center gap-2">

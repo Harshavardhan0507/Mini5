@@ -24,7 +24,7 @@ A full-stack agricultural store: a real product catalog with stock, a cart and c
 - Cancelling an order puts its stock back automatically.
 
 **Order email**
-- On every order the server emails the full order (customer, phone, address, items, totals, payment method) to `ORDER_NOTIFICATION_EMAIL` (default `buisnees615@gmail.com`).
+- On every order the server emails the full order (customer, phone, address, items, totals, payment method) to `ORDER_NOTIFICATION_EMAIL` (default `harshavardhankolli075@gmail.com`) and sends an order confirmation email to the customer.
 - Status changes email the customer when their address is available.
 - If SMTP is not configured, the order still succeeds and the attempt is recorded in the admin email log — nothing silently disappears.
 
@@ -57,8 +57,8 @@ npm run dev                # http://localhost:5173
 
 On first boot the server creates the database, seeds the 16-product catalog, the admin account and (outside production) demo data.
 
-**Demo farmer:** `farmer.harsha@kisan.com` / `kisan1234`
-**Admin:** the `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `server/.env` (defaults to `admin@kisanagro.com` / `Admin@Kisan2026`)
+**Regular farmer:** `farmer.harsha@kisan.com` / `kisan1234`
+**Business account:** the `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `server/.env` (defaults to `harshavardhankolli075@gmail.com` / `Business@Kisan2026`)
 
 Change both passwords before this is public.
 
@@ -68,8 +68,8 @@ Change both passwords before this is public.
 PORT=5000
 CLIENT_ORIGIN=http://localhost:5173
 JWT_SECRET=<long random string>
-ORDER_NOTIFICATION_EMAIL=buisnees615@gmail.com
-ADMIN_EMAIL=admin@kisanagro.com
+ORDER_NOTIFICATION_EMAIL=harshavardhankolli075@gmail.com
+ADMIN_EMAIL=harshavardhankolli075@gmail.com
 ADMIN_PASSWORD=<strong password>
 ```
 
@@ -93,13 +93,13 @@ SMTP_PASS=the-16-character-app-password
 SMTP_FROM=KisanAgro <your-sending-address@gmail.com>
 ```
 
-`ORDER_NOTIFICATION_EMAIL` is the **recipient** (`buisnees615@gmail.com`). `SMTP_USER` is the account that **sends** — they can be different. Any SMTP provider works (Brevo, Zoho, Mailgun, Amazon SES); Gmail has daily sending limits, so move to a transactional provider once order volume grows.
+`ORDER_NOTIFICATION_EMAIL` is the **recipient** (`harshavardhankolli075@gmail.com`). `SMTP_USER` is the account that **sends** — they can be different. Any SMTP provider works (Brevo, Zoho, Mailgun, Amazon SES); Gmail has daily sending limits, so move to a transactional provider once order volume grows.
 
 Check `GET /api/health` or the admin **Overview → Recent order emails** to see whether email is configured and whether sends succeed.
 
 ### n8n Webhook Integration (optional)
 
-Every placed order also triggers `N8N_ORDER_WEBHOOK_URL` (if set in `server/.env`) with the order details, `recipientEmail` (`buisnees615@gmail.com`), `subject`, `textSummary`, and `htmlSummary`:
+Every placed order also triggers `N8N_ORDER_WEBHOOK_URL` (if set in `server/.env`) with the order details, `recipientEmail` (`harshavardhankolli075@gmail.com`), `subject`, `textSummary`, and `htmlSummary`:
 
 1. Start n8n (`n8n start`, default `http://localhost:5678`).
 2. Import `n8n/order-email-workflow.json` into n8n.

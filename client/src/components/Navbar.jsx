@@ -81,7 +81,7 @@ export default function Navbar() {
                 }`}
               >
                 <Settings className="w-4 h-4" />
-                <span>Admin</span>
+                <span>Business</span>
               </Link>
             )}
           </nav>
@@ -194,7 +194,7 @@ export default function Navbar() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="block px-3 py-2 rounded-lg text-slate-700 font-medium hover:bg-slate-50"
                 >
-                  Admin panel
+                  Business panel
                 </Link>
               )}
               <button

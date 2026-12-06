@@ -15,12 +15,14 @@ import {
   cancelOrderTransaction,
   getUserById,
   listUsersStmt,
+  listLoginsStmt,
   listEmailLogStmt,
   countOrdersStmt,
   countRevenueStmt,
   countCustomersStmt,
   countLowStockStmt,
-  countOpenOrdersStmt
+  countOpenOrdersStmt,
+  countLoginsStmt
 } from '../db.js';
 import { normalizeProductInput, rowToProduct } from '../utils/products.js';
 import { formatOrder, ORDER_STATUSES, PAYMENT_STATUSES } from '../utils/orders.js';
@@ -57,7 +59,8 @@ router.get('/stats', (req, res) => {
         revenue: countRevenueStmt.get().total,
         customers: countCustomersStmt.get().count,
         lowStock: countLowStockStmt.get().count,
-        openOrders: countOpenOrdersStmt.get().count
+        openOrders: countOpenOrdersStmt.get().count,
+        logins: countLoginsStmt.get().count
       },
       lowStockProducts,
       recentOrders: getAllOrdersStmt.all().slice(0, 6).map((order) => {
@@ -65,7 +68,8 @@ router.get('/stats', (req, res) => {
         const customer = getUserById.get(order.userId);
         return formatOrder(order, items, customer);
       }),
-      recentEmails: listEmailLogStmt.all().slice(0, 8)
+      recentEmails: listEmailLogStmt.all().slice(0, 8),
+      recentLogins: listLoginsStmt.all().slice(0, 10)
     });
   } catch (error) {
     console.error('Admin stats error:', error);
@@ -314,6 +318,15 @@ router.get('/customers', (req, res) => {
   } catch (error) {
     console.error('Admin customer list error:', error);
     return res.status(500).json({ success: false, message: 'Failed to load customers.' });
+  }
+});
+
+router.get('/logins', (req, res) => {
+  try {
+    return res.json({ success: true, logins: listLoginsStmt.all() });
+  } catch (error) {
+    console.error('Admin logins list error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load login history.' });
   }
 });
 

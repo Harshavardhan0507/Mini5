@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchMyOrders, fetchProducts } from '../services/api';
 import ProductCard from '../components/ProductCard';
+import Admin from './Admin';
 import {
   Package,
   MapPin,
@@ -37,6 +38,10 @@ export default function Dashboard() {
   const [seasonalProducts, setSeasonalProducts] = useState([]);
 
   useEffect(() => {
+    if (user?.role === 'admin' || user?.role === 'business') {
+      return;
+    }
+
     async function loadData() {
       if (user?.id) {
         try {
@@ -60,6 +65,10 @@ export default function Dashboard() {
     }
     loadData();
   }, [user]);
+
+  if (user?.role === 'admin' || user?.role === 'business') {
+    return <Admin />;
+  }
 
   const openOrders = orders.filter((order) => ['Confirmed', 'Packed'].includes(order.status)).length;
 
@@ -167,6 +176,18 @@ export default function Dashboard() {
                   <div className="text-xs text-slate-600">
                     {(order.items || []).map((i) => `${i.product?.name || i.name} (x${i.quantity})`).join(', ')}
                   </div>
+                  {(order.shippingAddress?.address || order.shippingAddress) && (
+                    <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                      <span>
+                        {typeof order.shippingAddress === 'object'
+                          ? `${order.shippingAddress.address}${
+                              order.shippingAddress.pincode ? `, PIN ${order.shippingAddress.pincode}` : ''
+                            }`
+                          : order.shippingAddress}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div className="text-right">
                   <div className="text-sm font-black text-slate-900">₹{order.totalAmount}</div>

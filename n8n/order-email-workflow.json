@@ -1,5 +1,5 @@
 {
-  "name": "KisanAgro Order Email to buisnees615@gmail.com",
+  "name": "KisanAgro Order Email to harshavardhankolli075@gmail.com",
   "nodes": [
     {
       "parameters": {
@@ -17,7 +17,7 @@
     },
     {
       "parameters": {
-        "sendTo": "={{ $json.body?.recipientEmail || 'buisnees615@gmail.com' }}",
+        "sendTo": "={{ $json.body?.recipientEmail || 'harshavardhankolli075@gmail.com' }}",
         "subject": "={{ $json.body?.subject || ('New KisanAgro Order ' + ($json.body?.order?.id || '')) }}",
         "emailType": "html",
         "message": "={{ $json.body?.htmlSummary || $json.body?.textSummary || 'New KisanAgro order received.' }}",
@@ -34,7 +34,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { \"success\": true, \"orderId\": $('Order Placed Webhook').item.json.body?.order?.id || null, \"emailedTo\": $('Order Placed Webhook').item.json.body?.recipientEmail || 'buisnees615@gmail.com' } }}",
+        "responseBody": "={{ { \"success\": true, \"orderId\": $('Order Placed Webhook').item.json.body?.order?.id || null, \"emailedTo\": $('Order Placed Webhook').item.json.body?.recipientEmail || 'harshavardhankolli075@gmail.com' } }}",
         "options": {}
       },
       "id": "respond-webhook",

@@ -151,6 +151,10 @@ export function fetchAdminCustomers() {
   return adminRequest('/customers');
 }
 
+export function fetchAdminLogins() {
+  return adminRequest('/logins');
+}
+
 export function fetchAdminEmails() {
   return adminRequest('/emails');
 }

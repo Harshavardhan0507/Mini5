@@ -1,6 +1,30 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { getUserByEmail, getUserById, insertUser } from '../db.js';
+import {
+  getUserByEmail,
+  getUserById,
+  insertUser,
+  recordUserLoginStmt,
+  insertLoginLogStmt
+} from '../db.js';
+
+function recordLoginAttempt(req, { userId = null, email, role = null, status, createdAt = new Date().toISOString() }) {
+  try {
+    const ipAddress = req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress || null;
+    const userAgent = req.get('user-agent') ? String(req.get('user-agent')).slice(0, 250) : null;
+    insertLoginLogStmt.run({
+      userId,
+      email,
+      role,
+      status,
+      ipAddress: ipAddress ? String(ipAddress).slice(0, 80) : null,
+      userAgent,
+      createdAt
+    });
+  } catch (logErr) {
+    console.error('Could not record login log:', logErr.message);
+  }
+}
 
 function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
@@ -48,6 +72,15 @@ export async function register(req, res) {
       createdAt
     });
 
+    recordUserLoginStmt.run({ id: userId, now: createdAt });
+    recordLoginAttempt(req, {
+      userId,
+      email: normalizedEmail,
+      role: 'customer',
+      status: 'registered',
+      createdAt
+    });
+
     const token = jwt.sign({ id: userId, email: normalizedEmail }, getJwtSecret(), { expiresIn: '7d' });
 
     const newUser = getUserById.get(userId);
@@ -74,23 +107,37 @@ export async function login(req, res) {
     const normalizedEmail = email.trim().toLowerCase();
     const user = getUserByEmail.get(normalizedEmail);
     if (!user) {
+      recordLoginAttempt(req, { email: normalizedEmail, status: 'failed' });
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
+      recordLoginAttempt(req, { userId: user.id, email: user.email, role: user.role, status: 'failed' });
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
+    const now = new Date().toISOString();
+    recordUserLoginStmt.run({ id: user.id, now });
+    recordLoginAttempt(req, {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      status: 'success',
+      createdAt: now
+    });
+
     const token = jwt.sign({ id: user.id, email: user.email }, getJwtSecret(), { expiresIn: '7d' });
 
-    const userProfile = {
+    const userProfile = getUserById.get(user.id) || {
       id: user.id,
       name: user.name,
       email: user.email,
       phone: user.phone,
       farmLocation: user.farm_location,
       role: user.role,
+      lastLoginAt: now,
+      loginCount: (user.login_count || 0) + 1,
       createdAt: user.created_at
     };
 

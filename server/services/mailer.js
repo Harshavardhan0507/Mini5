@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import { insertEmailLogStmt } from '../db.js';
 
-export const ORDER_RECIPIENT = process.env.ORDER_NOTIFICATION_EMAIL || 'buisnees615@gmail.com';
+export const ORDER_RECIPIENT = process.env.ORDER_NOTIFICATION_EMAIL || 'harshavardhankolli075@gmail.com';
 const SMTP_HOST = process.env.SMTP_HOST;
 const SMTP_PORT = Number(process.env.SMTP_PORT || 587);
 const SMTP_USER = process.env.SMTP_USER;
@@ -131,7 +131,7 @@ function orderSummaryText(order, items) {
  */
 export function buildNewOrderEmail({ order, items, customer }) {
   const subject = `🌾 New order ${order.id} — ${money(order.totalAmount)} — ${order.paymentMethod}`;
-  const adminUrl = `${process.env.CLIENT_ORIGIN?.split(',')[0] || 'http://localhost:5173'}/admin`;
+  const adminUrl = `${process.env.CLIENT_ORIGIN?.split(',')[0] || 'http://localhost:5173'}/dashboard`;
   const fullOrder = {
     ...order,
     customerName: customer?.name || order.shippingName,
@@ -223,7 +223,7 @@ export function buildNewOrderEmail({ order, items, customer }) {
 }
 
 /**
- * Notify the store owner about a newly placed order.
+ * Notify the store/business owner about a newly placed order.
  * Never throws: a mail failure must not fail the customer's order.
  */
 export async function sendNewOrderEmail({ order, items, customer }) {
@@ -235,6 +235,95 @@ export async function sendNewOrderEmail({ order, items, customer }) {
     html,
     text,
     replyTo: fullOrder.customerEmail || undefined,
+    orderId: order.id
+  });
+}
+
+/**
+ * Send order confirmation email to the customer who placed the order.
+ * Never throws: a mail failure must not fail the customer's order.
+ */
+export async function sendOrderConfirmationEmail({ order, items, customer }) {
+  const customerEmail = customer?.email;
+  if (!customerEmail) {
+    return { sent: false, reason: 'no_customer_email' };
+  }
+
+  const fullOrder = {
+    ...order,
+    customerName: customer?.name || order.shippingName,
+    customerEmail
+  };
+  const orderUrl = `${process.env.CLIENT_ORIGIN?.split(',')[0] || 'http://localhost:5173'}/orders/${encodeURIComponent(order.id)}`;
+  const subject = `✅ Order Confirmed ${order.id} — ${money(order.totalAmount)} — KisanAgro`;
+
+  const html = `
+    <div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f8fafc;padding:24px;">
+      <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+        <div style="background:#15803d;color:#ffffff;padding:20px 24px;">
+          <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;opacity:.85;">KisanAgro — Order Confirmation</div>
+          <div style="font-size:24px;font-weight:800;margin-top:4px;">${escapeHtml(order.id)}</div>
+          <div style="margin-top:6px;font-size:14px;">Thank you, ${escapeHtml(fullOrder.customerName)}!</div>
+        </div>
+
+        <div style="padding:24px;color:#0f172a;">
+          <p style="margin:0 0 16px;font-size:14px;line-height:1.5;">
+            We have received your order and our team is preparing it for delivery.
+          </p>
+
+          <h3 style="margin:0 0 8px;font-size:15px;">Delivery Address</h3>
+          <p style="margin:0 0 4px;font-size:14px;font-weight:700;">${escapeHtml(order.shippingName)}</p>
+          <p style="margin:0 0 4px;font-size:13px;color:#475569;">${escapeHtml(order.shippingPhone)}</p>
+          <p style="margin:0 0 16px;font-size:13px;color:#475569;line-height:1.5;">
+            ${escapeHtml(addressText(order))}
+          </p>
+
+          <h3 style="margin:16px 0 8px;font-size:15px;">Items Ordered</h3>
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead>
+              <tr style="background:#f1f5f9;text-align:left;">
+                <th style="padding:8px 10px;">Product</th>
+                <th style="padding:8px 10px;text-align:center;">Qty</th>
+                <th style="padding:8px 10px;text-align:right;">Price</th>
+                <th style="padding:8px 10px;text-align:right;">Line total</th>
+              </tr>
+            </thead>
+            <tbody>${orderRowsHtml(order, items)}</tbody>
+          </table>
+
+          <table style="width:100%;margin-top:16px;font-size:13px;">
+            <tr><td style="padding:4px 0;color:#475569;">Subtotal</td>
+              <td style="padding:4px 0;text-align:right;">${money(order.subtotal ?? order.totalAmount)}</td></tr>
+            <tr><td style="padding:4px 0;color:#475569;">Delivery</td>
+              <td style="padding:4px 0;text-align:right;">${order.shippingFee ? money(order.shippingFee) : 'FREE'}</td></tr>
+            <tr><td style="padding:8px 0;font-weight:800;">Total</td>
+              <td style="padding:8px 0;text-align:right;font-weight:800;">${money(order.totalAmount)}</td></tr>
+          </table>
+
+          <p style="margin:20px 0 0;font-size:13px;color:#475569;">
+            Payment: <strong>${escapeHtml(order.paymentMethod)}</strong>
+            (<span style="text-transform:capitalize;">${escapeHtml(
+              String(order.paymentStatus || '').replaceAll('_', ' ')
+            )}</span>)
+          </p>
+
+          <p style="margin:24px 0 0;">
+            <a href="${escapeHtml(orderUrl)}"
+              style="display:inline-block;background:#15803d;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;">
+              View order details
+            </a>
+          </p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  return sendMail({
+    to: customerEmail,
+    subject,
+    html,
+    text: `Thank you for ordering with KisanAgro!\n\n${orderSummaryText(fullOrder, items)}\n\nTrack your order: ${orderUrl}`,
+    replyTo: ORDER_RECIPIENT,
     orderId: order.id
   });
 }
