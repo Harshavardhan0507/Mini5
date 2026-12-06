@@ -1,14 +1,17 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchProducts } from '../services/api';
 import ProductCard from '../components/ProductCard';
-import { Search, Loader2 } from 'lucide-react';
+import VoiceSearchBar from '../components/VoiceSearchBar';
+import { Loader2 } from 'lucide-react';
 
 export default function Shop() {
   const { t } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -44,14 +47,20 @@ export default function Shop() {
     loadProducts(selectedCategory, searchQuery);
   }, [selectedCategory, searchQuery, loadProducts]);
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    loadProducts(selectedCategory, searchQuery);
+  const handleSearchSubmit = (query) => {
+    const nextQuery = typeof query === 'string' ? query : searchQuery;
+    if (nextQuery.trim()) {
+      setSearchParams({ search: nextQuery.trim() }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+    loadProducts(selectedCategory, nextQuery);
   };
 
   const handleReset = () => {
     setSelectedCategory('all');
     setSearchQuery('');
+    setSearchParams({}, { replace: true });
     loadProducts('all', '');
   };
 
@@ -69,25 +78,12 @@ export default function Shop() {
 
       {/* Search & Category Filter Controls */}
       <div className="space-y-4">
-        {/* Search Bar */}
-        <form onSubmit={handleSearchSubmit} className="max-w-xl mx-auto relative flex items-center">
-          <Search className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" aria-hidden="true" />
-          <label htmlFor="product-search" className="sr-only">{t.shop.searchPlaceholder}</label>
-          <input
-            id="product-search"
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t.shop.searchPlaceholder}
-            className="w-full pl-12 pr-28 py-3 bg-white border border-slate-300 rounded-2xl text-sm shadow-xs focus:outline-none focus:ring-2 focus:ring-agro-500 focus:border-transparent transition"
-          />
-          <button
-            type="submit"
-            className="absolute right-2 px-4 py-2 bg-agro-600 hover:bg-agro-700 text-white rounded-xl text-xs font-bold transition"
-          >
-            {t.shop.searchBtn || 'Search'}
-          </button>
-        </form>
+        {/* Multilingual Search + Voice Search Bar */}
+        <VoiceSearchBar
+          value={searchQuery}
+          onChange={setSearchQuery}
+          onSubmit={handleSearchSubmit}
+        />
 
         {/* Category Filter Pills */}
         <div className="flex flex-wrap items-center justify-center gap-2 pt-2" role="group" aria-label="Filter by category">

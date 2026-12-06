@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchProducts } from '../services/api';
 import ProductCard from '../components/ProductCard';
+import VoiceSearchBar from '../components/VoiceSearchBar';
 import { Sprout, ShieldCheck, Languages, ArrowRight, Zap } from 'lucide-react';
 
 // Field photography pool — a random selection is shown on every visit.
@@ -27,7 +28,9 @@ function pickFieldPhotos(count) {
 
 export default function Home() {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const [popularProducts, setPopularProducts] = useState([]);
+  const [heroSearch, setHeroSearch] = useState('');
   const [fieldPhotos] = useState(() => pickFieldPhotos(6));
 
   useEffect(() => {
@@ -73,6 +76,19 @@ export default function Home() {
                   <Sprout className="w-5 h-5" />
                   <span>{t.home.shopBtn}</span>
                 </Link>
+              </div>
+
+              {/* Multilingual Voice Search Bar */}
+              <div className="pt-2 max-w-xl">
+                <VoiceSearchBar
+                  compact
+                  value={heroSearch}
+                  onChange={setHeroSearch}
+                  onSubmit={(query) => {
+                    const clean = (typeof query === 'string' ? query : heroSearch).trim();
+                    navigate(clean ? `/shop?search=${encodeURIComponent(clean)}` : '/shop');
+                  }}
+                />
               </div>
 
               {/* Regional language badge */}

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { listActiveProductsStmt, getProductRowStmt } from '../db.js';
 import { rowToProduct } from '../utils/products.js';
+import { searchProductsMultilingual } from '../utils/multilingualSearch.js';
 
 const router = Router();
 
@@ -15,14 +16,7 @@ router.get('/', (req, res) => {
     }
 
     if (search) {
-      const q = String(search).toLowerCase().trim();
-      products = products.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.description.toLowerCase().includes(q) ||
-          p.suitableCrops.some((c) => c.toLowerCase().includes(q)) ||
-          p.targetProblems.some((problem) => problem.toLowerCase().includes(q))
-      );
+      products = searchProductsMultilingual(products, search);
     }
 
     return res.json({ success: true, count: products.length, products });

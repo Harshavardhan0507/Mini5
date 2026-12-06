@@ -4,10 +4,10 @@ import { translations } from '../data/translations';
 const LanguageContext = createContext();
 
 export const SUPPORTED_LANGUAGES = [
-  { code: 'en', label: 'English', native: 'English', htmlLang: 'en' },
-  { code: 'te', label: 'Telugu', native: 'తెలుగు', htmlLang: 'te' },
-  { code: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ', htmlLang: 'kn' },
-  { code: 'hi', label: 'Hindi', native: 'हिंदी', htmlLang: 'hi' }
+  { code: 'en', label: 'English', native: 'English', htmlLang: 'en', speechLang: 'en-IN' },
+  { code: 'te', label: 'Telugu', native: 'తెలుగు', htmlLang: 'te', speechLang: 'te-IN' },
+  { code: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ', htmlLang: 'kn', speechLang: 'kn-IN' },
+  { code: 'hi', label: 'Hindi', native: 'हिंदी', htmlLang: 'hi', speechLang: 'hi-IN' }
 ];
 
 export function LanguageProvider({ children }) {
