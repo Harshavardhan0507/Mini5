@@ -60,6 +60,12 @@ router.post('/', requireAuth, async (req, res) => {
     const phone = String(shippingAddress?.phone || '').trim();
     const address = String(shippingAddress?.address || '').trim();
     const pincode = String(shippingAddress?.pincode || '').trim();
+    const requestedEmail = String(shippingAddress?.email || req.body?.customerEmail || '').trim().toLowerCase();
+
+    if (requestedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedEmail)) {
+      return res.status(400).json({ success: false, message: 'Enter a valid email address for order confirmation.' });
+    }
+    const targetCustomerEmail = requestedEmail || req.user.email || '';
 
     if (name.length < 2 || name.length > 80) {
       return res.status(400).json({ success: false, message: 'A valid delivery name is required.' });
@@ -137,6 +143,7 @@ router.post('/', requireAuth, async (req, res) => {
       totalAmount: subtotal,
       shippingName: name,
       shippingPhone: phone,
+      shippingEmail: targetCustomerEmail || null,
       shippingAddress: address,
       shippingPincode: pincode,
       paymentMethod: resolvedPaymentMethod,
@@ -160,7 +167,8 @@ router.post('/', requireAuth, async (req, res) => {
     const savedOrder = getOrderByIdStmt.get(orderData.id);
     const formatted = formatOrder(savedOrder, getOrderItemsByOrderStmt.all(orderData.id), req.user);
 
-    // Notify both the business inbox and the customer via SMTP and/or n8n webhook. A notification problem never fails the order itself.
+    // Notify both the business inbox and the farmer (registered email + checkout email) via SMTP and/or n8n webhook.
+    // A notification problem never fails the order itself.
     const [emailNotification, customerConfirmation, n8nNotification] = await Promise.all([
       sendNewOrderEmail({
         order: formatted,
@@ -179,9 +187,11 @@ router.post('/', requireAuth, async (req, res) => {
       })
     ]);
 
+    const customerEmails = customerConfirmation.recipients || (targetCustomerEmail ? [targetCustomerEmail] : []);
     const notification = {
       ...emailNotification,
-      customerEmailSent: Boolean(customerConfirmation.sent),
+      customerEmail: customerEmails.join(', ') || null,
+      customerEmailSent: Boolean(customerConfirmation.sent || (n8nNotification.triggered && customerEmails.length > 0)),
       customerEmailReason: customerConfirmation.reason || null,
       n8n: n8nNotification,
       sent: Boolean(emailNotification.sent || n8nNotification.triggered)

@@ -154,6 +154,7 @@ db.exec(`
     total_amount REAL NOT NULL,
     shipping_name TEXT NOT NULL,
     shipping_phone TEXT NOT NULL,
+    shipping_email TEXT,
     shipping_address TEXT NOT NULL,
     shipping_pincode TEXT,
     payment_method TEXT NOT NULL,
@@ -213,6 +214,7 @@ ensureColumn('users', 'login_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('products', 'rating', 'REAL NOT NULL DEFAULT 4.5');
 ensureColumn('orders', 'subtotal', 'REAL');
 ensureColumn('orders', 'shipping_fee', 'REAL NOT NULL DEFAULT 0');
+ensureColumn('orders', 'shipping_email', 'TEXT');
 ensureColumn('orders', 'shipping_pincode', 'TEXT');
 ensureColumn('orders', 'payment_status', "TEXT NOT NULL DEFAULT 'pending'");
 ensureColumn('orders', 'payment_reference', 'TEXT');
@@ -307,21 +309,22 @@ export const restoreStockStmt = db.prepare(`
 // Order queries
 const ORDER_COLUMNS = `
   id, user_id as userId, subtotal, shipping_fee as shippingFee, total_amount as totalAmount,
-  shipping_name as shippingName, shipping_phone as shippingPhone, shipping_address as shippingAddress,
-  shipping_pincode as shippingPincode, payment_method as paymentMethod,
-  payment_status as paymentStatus, payment_reference as paymentReference,
-  status, cancel_reason as cancelReason, created_at as createdAt, updated_at as updatedAt
+  shipping_name as shippingName, shipping_phone as shippingPhone, shipping_email as shippingEmail,
+  shipping_address as shippingAddress, shipping_pincode as shippingPincode,
+  payment_method as paymentMethod, payment_status as paymentStatus,
+  payment_reference as paymentReference, status, cancel_reason as cancelReason,
+  created_at as createdAt, updated_at as updatedAt
 `;
 
 const insertOrderStmt = db.prepare(`
   INSERT INTO orders (
     id, user_id, subtotal, shipping_fee, total_amount, shipping_name, shipping_phone,
-    shipping_address, shipping_pincode, payment_method, payment_status, payment_reference,
-    status, cancel_reason, created_at, updated_at
+    shipping_email, shipping_address, shipping_pincode, payment_method, payment_status,
+    payment_reference, status, cancel_reason, created_at, updated_at
   ) VALUES (
     @id, @userId, @subtotal, @shippingFee, @totalAmount, @shippingName, @shippingPhone,
-    @shippingAddress, @shippingPincode, @paymentMethod, @paymentStatus, @paymentReference,
-    @status, @cancelReason, @createdAt, @updatedAt
+    @shippingEmail, @shippingAddress, @shippingPincode, @paymentMethod, @paymentStatus,
+    @paymentReference, @status, @cancelReason, @createdAt, @updatedAt
   )
 `);
 

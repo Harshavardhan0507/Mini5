@@ -33,8 +33,54 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "check-customer-email",
+              "leftValue": "={{ $json.body?.customerConfirmation?.recipientEmail || '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-customer-email",
+      "name": "Has Customer Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [500, 500]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.body.customerConfirmation.recipientEmail }}",
+        "subject": "={{ $json.body.customerConfirmation.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.body.customerConfirmation.htmlSummary }}",
+        "options": {
+          "replyTo": "={{ $json.body?.recipientEmail || 'harshavardhankolli075@gmail.com' }}"
+        }
+      },
+      "id": "gmail-send-customer",
+      "name": "Send Customer Confirmation (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [760, 500]
+    },
+    {
+      "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { \"success\": true, \"orderId\": $('Order Placed Webhook').item.json.body?.order?.id || null, \"emailedTo\": $('Order Placed Webhook').item.json.body?.recipientEmail || 'harshavardhankolli075@gmail.com' } }}",
+        "responseBody": "={{ { \"success\": true, \"orderId\": $('Order Placed Webhook').item.json.body?.order?.id || null, \"emailedTo\": $('Order Placed Webhook').item.json.body?.recipientEmail || 'harshavardhankolli075@gmail.com', \"customerEmailedTo\": $('Order Placed Webhook').item.json.body?.customerConfirmation?.recipientEmail || null } }}",
         "options": {}
       },
       "id": "respond-webhook",
@@ -50,6 +96,22 @@
         [
           {
             "node": "Send Order Email (Gmail)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Has Customer Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Customer Email?": {
+      "main": [
+        [
+          {
+            "node": "Send Customer Confirmation (Gmail)",
             "type": "main",
             "index": 0
           }

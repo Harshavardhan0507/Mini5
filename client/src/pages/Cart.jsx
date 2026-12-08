@@ -27,6 +27,7 @@ export default function Cart() {
 
   const [shippingDetails, setShippingDetails] = useState({
     name: user?.name || '',
+    email: user?.email || '',
     phone: user?.phone || '',
     address: '',
     pincode: '',
@@ -61,6 +62,7 @@ export default function Cart() {
       setShippingDetails((prev) => ({
         ...prev,
         name: prev.name || user.name || '',
+        email: prev.email || user.email || '',
         phone: prev.phone || user.phone || ''
       }));
     }
@@ -85,6 +87,7 @@ export default function Cart() {
         })),
         shippingAddress: {
           name: shippingDetails.name,
+          email: shippingDetails.email.trim(),
           phone: shippingDetails.phone,
           address: shippingDetails.address,
           pincode: shippingDetails.pincode
@@ -129,10 +132,22 @@ export default function Cart() {
             <ShieldCheck className="w-4 h-4 text-agro-600 shrink-0" />
             {notification?.sent
               ? `Order details emailed to ${STORE_INFO.email}${
-                  notification?.customerEmailSent && user?.email ? ` and confirmed to ${user.email}` : ''
+                  notification?.customerEmailSent && (notification?.customerEmail || user?.email)
+                    ? ` and confirmed to ${notification.customerEmail || user.email}`
+                    : ''
                 }.`
               : 'Your order is saved and waiting for the store team.'}
           </p>
+          {!notification?.customerEmailSent && (
+            <p className="flex items-center gap-2 text-amber-700">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>
+                Farmer confirmation email could not be sent
+                {notification?.customerEmail ? ` to ${notification.customerEmail}` : ''}. Please check email
+                configuration or use a valid email address.
+              </span>
+            </p>
+          )}
           <p className="flex items-center gap-2">
             <Truck className="w-4 h-4 text-agro-600 shrink-0" />
             Expected delivery in {STORE_INFO.deliveryTime} across {STORE_INFO.deliveryArea}.
@@ -299,6 +314,28 @@ export default function Cart() {
                   placeholder="Farmer name"
                   className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-agro-500 focus:bg-white"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="shipping-email" className="block text-xs font-bold text-slate-700 mb-1">
+                  {t.auth?.email || 'Confirmation Email'} *
+                </label>
+                <input
+                  id="shipping-email"
+                  type="email"
+                  required
+                  value={shippingDetails.email}
+                  onChange={(e) => setShippingDetails({ ...shippingDetails, email: e.target.value })}
+                  placeholder="farmer@example.com"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-agro-500 focus:bg-white"
+                />
+                {shippingDetails.email.trim().toLowerCase() === 'farmer.harsha@kisan.com' ? (
+                  <p className="text-[10px] text-amber-700 mt-1">
+                    Demo email has no real inbox — enter your real email above to receive your order confirmation.
+                  </p>
+                ) : (
+                  <p className="text-[10px] text-slate-400 mt-1">We send your order receipt and updates here.</p>
+                )}
               </div>
 
               <div>

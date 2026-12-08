@@ -1,4 +1,9 @@
-import { ORDER_RECIPIENT, buildNewOrderEmail, logEmail } from './mailer.js';
+import {
+  ORDER_RECIPIENT,
+  buildNewOrderEmail,
+  buildOrderConfirmationEmail,
+  logEmail
+} from './mailer.js';
 
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -33,6 +38,7 @@ export async function triggerOrderWebhook({ order, items, customer }) {
   }
 
   const { subject, html, text, fullOrder } = buildNewOrderEmail({ order, items, customer });
+  const customerBuilt = buildOrderConfirmationEmail({ order, items, customer });
   const logSubject = `[n8n] ${subject}`;
 
   const payload = {
@@ -41,6 +47,14 @@ export async function triggerOrderWebhook({ order, items, customer }) {
     subject,
     textSummary: text,
     htmlSummary: html,
+    customerConfirmation: customerBuilt
+      ? {
+          recipientEmail: customerBuilt.customerEmails.join(','),
+          subject: customerBuilt.subject,
+          textSummary: customerBuilt.text,
+          htmlSummary: customerBuilt.html
+        }
+      : null,
     order: {
       id: order.id,
       status: order.status,

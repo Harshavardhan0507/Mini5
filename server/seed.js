@@ -143,6 +143,7 @@ async function seedDemoFarmer() {
     userId: farmer.id,
     shippingName: 'Harshavardhan',
     shippingPhone: '9849012345',
+    shippingEmail: farmer.email,
     shippingAddress: 'Plot 14, Green Fields Farm, Guntur',
     shippingPincode: '522001',
     shippingFee: 0,

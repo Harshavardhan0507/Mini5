@@ -28,6 +28,7 @@ export function formatOrder(row, items, customer) {
     shippingAddress: {
       name: row.shippingName,
       phone: row.shippingPhone,
+      email: row.shippingEmail || customer?.email || '',
       address: row.shippingAddress,
       pincode: row.shippingPincode || ''
     },

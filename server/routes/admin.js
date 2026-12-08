@@ -33,7 +33,7 @@ import {
 } from '../db.js';
 import { normalizeProductInput, rowToProduct } from '../utils/products.js';
 import { formatOrder, ORDER_STATUSES, PAYMENT_STATUSES } from '../utils/orders.js';
-import { sendNewOrderEmail, sendOrderStatusEmail } from '../services/mailer.js';
+import { sendNewOrderEmail, sendOrderConfirmationEmail, sendOrderStatusEmail } from '../services/mailer.js';
 import { triggerOrderWebhook } from '../services/n8n.js';
 
 const router = Router();
@@ -333,8 +333,13 @@ router.post('/orders/:id/notify', async (req, res) => {
     }
 
     const formatted = formatOrder(found.order, found.items, found.customer);
-    const [result, n8nResult] = await Promise.all([
+    const [result, customerResult, n8nResult] = await Promise.all([
       sendNewOrderEmail({
+        order: formatted,
+        items: formatted.items,
+        customer: found.customer
+      }),
+      sendOrderConfirmationEmail({
         order: formatted,
         items: formatted.items,
         customer: found.customer
@@ -346,13 +351,17 @@ router.post('/orders/:id/notify', async (req, res) => {
       })
     ]);
     const sent = Boolean(result.sent || n8nResult.triggered);
+    const customerEmailSent = Boolean(customerResult.sent);
 
     return res.json({
       success: true,
       sent,
+      customerEmailSent,
       n8n: n8nResult,
       message: sent
-        ? 'Order notification sent to the store inbox.'
+        ? customerEmailSent
+          ? 'Order notification sent to the store inbox and customer email.'
+          : 'Order notification sent to the store inbox (customer confirmation skipped/failed — check email log).'
         : 'Email was not sent. Check SMTP or n8n webhook settings and the email log.'
     });
   } catch (error) {

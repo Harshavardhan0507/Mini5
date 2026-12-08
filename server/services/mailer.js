@@ -94,14 +94,20 @@ async function sendMail({ to, subject, html, text, replyTo, orderId }) {
   }
 
   try {
-    await transporter.sendMail({ from: SMTP_FROM, to, replyTo, subject, html, text });
-    console.log(`📧 Sent email "${subject}" to ${to}`);
+    const info = await transporter.sendMail({ from: SMTP_FROM, to, replyTo, subject, html, text });
+    if (Array.isArray(info.rejected) && info.rejected.length > 0) {
+      const reason = `Rejected by SMTP server: ${info.rejected.join(', ')}`;
+      console.error(`📧 Email rejected for ${to}:`, reason);
+      logEmail({ orderId, recipient: to, subject, status: 'failed', error: reason });
+      return { sent: false, reason: 'rejected', error: reason };
+    }
+    console.log(`📧 Sent email "${subject}" to ${to} (${info.messageId || 'ok'})`);
     logEmail({ orderId, recipient: to, subject, status: 'sent' });
-    return { sent: true };
+    return { sent: true, messageId: info.messageId || null };
   } catch (error) {
     console.error(`📧 Failed to send email to ${to}:`, error.message);
     logEmail({ orderId, recipient: to, subject, status: 'failed', error: error.message });
-    return { sent: false, reason: 'send_failed' };
+    return { sent: false, reason: 'send_failed', error: error.message };
   }
 }
 
@@ -260,14 +266,33 @@ export async function sendNewOrderEmail({ order, items, customer }) {
   });
 }
 
+export function collectCustomerEmails(customer, order) {
+  const candidates = [
+    customer?.email,
+    order?.shippingEmail,
+    typeof order?.shippingAddress === 'object' ? order.shippingAddress?.email : null
+  ];
+  const unique = [];
+  const seen = new Set();
+  for (const raw of candidates) {
+    const email = String(raw || '').trim().toLowerCase();
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !seen.has(email)) {
+      seen.add(email);
+      unique.push(email);
+    }
+  }
+  return unique;
+}
+
 /**
- * Send order confirmation email to the customer who placed the order.
- * Never throws: a mail failure must not fail the customer's order.
+ * Build subject, HTML, and plain-text summary for the customer's order confirmation email.
+ * Shared by SMTP mailer and n8n webhook notifications.
  */
-export async function sendOrderConfirmationEmail({ order, items, customer }) {
-  const customerEmail = customer?.email;
+export function buildOrderConfirmationEmail({ order, items, customer }) {
+  const customerEmails = collectCustomerEmails(customer, order);
+  const customerEmail = customerEmails[0] || '';
   if (!customerEmail) {
-    return { sent: false, reason: 'no_customer_email' };
+    return null;
   }
 
   const fullOrder = {
@@ -275,8 +300,10 @@ export async function sendOrderConfirmationEmail({ order, items, customer }) {
     customerName: customer?.name || order.shippingName,
     customerEmail
   };
-  const orderUrl = `${process.env.CLIENT_ORIGIN?.split(',')[0] || 'http://localhost:5173'}/orders/${encodeURIComponent(order.id)}`;
-  const subject = `✅ Order Confirmed ${order.id} — ${money(order.totalAmount)} — KisanAgro`;
+  const publicOrigin = (process.env.CLIENT_ORIGIN || '').split(',')[0].trim();
+  const hasPublicUrl = /^https?:\/\/(?!localhost\b|127\.0\.0\.1\b)/i.test(publicOrigin);
+  const orderUrl = hasPublicUrl ? `${publicOrigin}/orders/${encodeURIComponent(order.id)}` : '';
+  const subject = `KisanAgro Order Confirmed ${order.id} — ${money(order.totalAmount)}`;
 
   const html = `
     <div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f8fafc;padding:24px;">
@@ -328,32 +355,66 @@ export async function sendOrderConfirmationEmail({ order, items, customer }) {
             )}</span>)
           </p>
 
-          <p style="margin:24px 0 0;">
+          ${
+            orderUrl
+              ? `<p style="margin:24px 0 0;">
             <a href="${escapeHtml(orderUrl)}"
               style="display:inline-block;background:#15803d;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;">
               View order details
             </a>
-          </p>
+          </p>`
+              : `<p style="margin:24px 0 0;font-size:13px;color:#475569;">
+            You can view and track this order anytime in your <strong>KisanAgro Dashboard</strong>.
+          </p>`
+          }
         </div>
       </div>
     </div>
   `;
 
-  return sendMail({
-    to: customerEmail,
-    subject,
-    html,
-    text: `Thank you for ordering with KisanAgro!\n\n${orderSummaryText(fullOrder, items)}\n\nTrack your order: ${orderUrl}`,
-    replyTo: ORDER_RECIPIENT,
-    orderId: order.id
-  });
+  const text = `Thank you for ordering with KisanAgro!\n\n${orderSummaryText(fullOrder, items)}${
+    orderUrl ? `\n\nTrack your order: ${orderUrl}` : '\n\nTrack your order anytime in your KisanAgro Dashboard.'
+  }`;
+  return { customerEmail, customerEmails, subject, html, text };
+}
+
+/**
+ * Send order confirmation email to the registered farmer email (and checkout email if different).
+ * Never throws: a mail failure must not fail the customer's order.
+ */
+export async function sendOrderConfirmationEmail({ order, items, customer }) {
+  const built = buildOrderConfirmationEmail({ order, items, customer });
+  if (!built) {
+    return { sent: false, reason: 'no_customer_email', recipients: [] };
+  }
+
+  const results = await Promise.all(
+    built.customerEmails.map((recipient) =>
+      sendMail({
+        to: recipient,
+        subject: built.subject,
+        html: built.html,
+        text: built.text,
+        replyTo: ORDER_RECIPIENT,
+        orderId: order.id
+      })
+    )
+  );
+
+  const anySent = results.some((r) => r.sent);
+  return {
+    sent: anySent,
+    reason: anySent ? null : results[0]?.reason || 'send_failed',
+    recipients: built.customerEmails
+  };
 }
 
 /**
  * Send the customer an update when the store changes the order status.
  */
 export async function sendOrderStatusEmail({ order, customer, status, note }) {
-  if (!customer?.email) {
+  const customerEmails = collectCustomerEmails(customer, order);
+  if (customerEmails.length === 0) {
     return { sent: false, reason: 'no_customer_email' };
   }
 
@@ -366,7 +427,7 @@ export async function sendOrderStatusEmail({ order, customer, status, note }) {
           <div style="font-size:22px;font-weight:800;margin-top:4px;">${escapeHtml(status)}</div>
         </div>
         <div style="padding:24px;color:#0f172a;font-size:14px;line-height:1.6;">
-          <p style="margin:0 0 12px;">Hello ${escapeHtml(customer.name || 'farmer')},</p>
+          <p style="margin:0 0 12px;">Hello ${escapeHtml(customer?.name || order.shippingName || 'farmer')},</p>
           <p style="margin:0 0 12px;">
             Your order <strong>${escapeHtml(order.id)}</strong> is now
             <strong>${escapeHtml(status)}</strong>.
@@ -385,14 +446,22 @@ export async function sendOrderStatusEmail({ order, customer, status, note }) {
     </div>
   `;
 
-  return sendMail({
-    to: customer.email,
-    subject,
-    html,
-    text: `Hello ${customer.name || 'farmer'},\n\nOrder ${order.id} is now ${status}.\n${
-      note || ''
-    }\nTotal: ${money(order.totalAmount)}\n\n— KisanAgro`,
-    replyTo: ORDER_RECIPIENT,
-    orderId: order.id
-  });
+  const text = `Hello ${customer?.name || order.shippingName || 'farmer'},\n\nOrder ${order.id} is now ${status}.\n${
+    note || ''
+  }\nTotal: ${money(order.totalAmount)}\n\n— KisanAgro`;
+
+  const results = await Promise.all(
+    customerEmails.map((recipient) =>
+      sendMail({
+        to: recipient,
+        subject,
+        html,
+        text,
+        replyTo: ORDER_RECIPIENT,
+        orderId: order.id
+      })
+    )
+  );
+  const anySent = results.some((r) => r.sent);
+  return { sent: anySent, reason: anySent ? null : results[0]?.reason || 'send_failed' };
 }
