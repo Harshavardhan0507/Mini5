@@ -8,18 +8,12 @@ import { Sprout, ShieldCheck, Languages, ArrowRight, Zap } from 'lucide-react';
 
 // Field photography pool — a random selection is shown on every visit.
 const FIELD_PHOTOS = [
-  'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1471193945509-9ad0617afabf?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1585314062340-f1a5a7c9328d?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1628352081506-83c43123ed6d?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1591857177580-dc82b9ac4e1e?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=900&q=80'
+  '/fields/field-1.jpg',
+  '/fields/field-2.jpg',
+  '/fields/field-3.jpg',
+  '/fields/field-4.jpg',
+  '/fields/field-5.jpg',
+  '/fields/field-6.jpg'
 ];
 
 function pickFieldPhotos(count) {
@@ -103,7 +97,7 @@ export default function Home() {
               <div className="relative mx-auto max-w-md bg-white rounded-3xl p-5 shadow-xl border border-slate-200">
                 <div className="relative rounded-2xl overflow-hidden aspect-4/3 mb-4">
                   <img
-                    src="https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=700&q=80"
+                    src="/fields/hero.jpg"
                     alt="Healthy green crop field"
                     className="w-full h-full object-cover"
                   />
@@ -208,7 +202,7 @@ export default function Home() {
           <div>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900">From the fields</h2>
             <p className="text-sm text-slate-500 mt-1">
-              A fresh set of crop and field photos every time you visit.
+              Crop and field photos from farms we supply across India.
             </p>
           </div>
           <Link

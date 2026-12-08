@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import { requireAuth, requireAdmin, requireOwner } from '../middleware/auth.js';
 import {
   listAllProductsStmt,
   getProductRowStmt,
@@ -13,7 +13,14 @@ import {
   updateOrderStatusStmt,
   updatePaymentStatusStmt,
   cancelOrderTransaction,
+  deleteOrderTransaction,
+  deleteAllOrdersTransaction,
   getUserById,
+  getUserRowByIdStmt,
+  updateUserRole,
+  updateUserActiveStmt,
+  countOwnersStmt,
+  updateOrderDetailsStmt,
   listUsersStmt,
   listLoginsStmt,
   listEmailLogStmt,
@@ -274,6 +281,50 @@ router.patch('/orders/:id/payment', (req, res) => {
   }
 });
 
+// Edit the delivery details of an order (typos, phone corrections, address changes)
+router.patch('/orders/:id/details', (req, res) => {
+  try {
+    const found = loadOrderWithItems(req.params.id);
+    if (!found) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+
+    const body = req.body || {};
+    const shippingName = String(body.shippingName ?? found.order.shippingName ?? '').trim();
+    const shippingPhone = String(body.shippingPhone ?? found.order.shippingPhone ?? '').trim();
+    const shippingAddress = String(body.shippingAddress ?? found.order.shippingAddress ?? '').trim();
+    const shippingPincode = String(body.shippingPincode ?? found.order.shippingPincode ?? '').trim();
+
+    const errors = [];
+    if (shippingName.length < 2) errors.push('Customer name must be at least 2 characters.');
+    if (!/^\d{10}$/.test(shippingPhone)) errors.push('Phone must be exactly 10 digits.');
+    if (shippingAddress.length < 5) errors.push('Delivery address must be at least 5 characters.');
+    if (shippingPincode && !/^\d{6}$/.test(shippingPincode)) errors.push('PIN code must be exactly 6 digits.');
+    if (errors.length) {
+      return res.status(400).json({ success: false, message: errors.join(' '), errors });
+    }
+
+    updateOrderDetailsStmt.run({
+      id: found.order.id,
+      shippingName,
+      shippingPhone,
+      shippingAddress,
+      shippingPincode: shippingPincode || null,
+      now: new Date().toISOString()
+    });
+
+    const updated = getOrderByIdStmt.get(found.order.id);
+    return res.json({
+      success: true,
+      message: 'Delivery details updated.',
+      order: formatOrder(updated, found.items, found.customer)
+    });
+  } catch (error) {
+    console.error('Admin order details error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update delivery details.' });
+  }
+});
+
 router.post('/orders/:id/notify', async (req, res) => {
   try {
     const found = loadOrderWithItems(req.params.id);
@@ -310,6 +361,62 @@ router.post('/orders/:id/notify', async (req, res) => {
   }
 });
 
+/* ---------------------------- Delete order history ------------------------ */
+
+// Permanently delete one order. Admins may do this for single orders.
+router.delete('/orders/:id', (req, res) => {
+  try {
+    const found = loadOrderWithItems(req.params.id);
+    if (!found) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+
+    const order = deleteOrderTransaction(found.order.id);
+    const restocked = !['Delivered', 'Cancelled'].includes(order.status);
+    return res.json({
+      success: true,
+      message: restocked
+        ? `Order ${order.id} deleted and its stock returned to inventory.`
+        : `Order ${order.id} deleted from history.`
+    });
+  } catch (error) {
+    console.error('Admin order delete error:', error);
+    return res
+      .status(error.statusCode || 500)
+      .json({ success: false, message: error.message || 'Failed to delete the order.' });
+  }
+});
+
+// Wipe the entire order history. Owner only, and only with an explicit confirmation.
+router.delete('/orders', (req, res) => {
+  try {
+    if (req.user.role !== 'owner') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the store owner can delete the whole order history.'
+      });
+    }
+    if (req.query.confirm !== 'yes') {
+      return res.status(400).json({
+        success: false,
+        message: 'Deleting every order requires confirm=yes in the request.'
+      });
+    }
+
+    const deleted = deleteAllOrdersTransaction();
+    return res.json({
+      success: true,
+      deleted,
+      message: deleted
+        ? `Deleted ${deleted} order${deleted === 1 ? '' : 's'} and returned unshipped stock to inventory.`
+        : 'There were no orders to delete.'
+    });
+  } catch (error) {
+    console.error('Admin order history delete error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to clear the order history.' });
+  }
+});
+
 /* -------------------------------- Customers ------------------------------- */
 
 router.get('/customers', (req, res) => {
@@ -318,6 +425,80 @@ router.get('/customers', (req, res) => {
   } catch (error) {
     console.error('Admin customer list error:', error);
     return res.status(500).json({ success: false, message: 'Failed to load customers.' });
+  }
+});
+
+/* ------------------------------- Team access ------------------------------ */
+
+// Change a user's role: customer -> admin -> owner. Owner only.
+router.patch('/users/:id/role', requireOwner, (req, res) => {
+  try {
+    const { role } = req.body || {};
+    if (!['customer', 'admin', 'owner'].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Role must be one of: customer, admin, owner.'
+      });
+    }
+
+    const target = getUserRowByIdStmt.get(req.params.id);
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Account not found.' });
+    }
+
+    if (target.id === req.user.id) {
+      return res.status(400).json({ success: false, message: 'You cannot change your own role.' });
+    }
+
+    if (target.role === role) {
+      return res.json({ success: true, message: 'Role unchanged.', user: getUserById.get(target.id) });
+    }
+
+    if (target.role === 'owner' && role !== 'owner' && countOwnersStmt.get().count <= 1) {
+      return res.status(409).json({
+        success: false,
+        message: 'This is the only owner account. Promote another owner before changing this one.'
+      });
+    }
+
+    updateUserRole.run({ role, id: target.id });
+    return res.json({
+      success: true,
+      message: `${target.name} is now ${role === 'owner' ? 'an owner' : role === 'admin' ? 'an admin' : 'a customer'}.`,
+      user: getUserById.get(target.id)
+    });
+  } catch (error) {
+    console.error('Admin role update error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update the account role.' });
+  }
+});
+
+// Enable or disable an account. Owner only.
+router.patch('/users/:id/status', requireOwner, (req, res) => {
+  try {
+    const isActive = req.body?.isActive;
+    if (typeof isActive !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'isActive must be true or false.' });
+    }
+
+    const target = getUserRowByIdStmt.get(req.params.id);
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Account not found.' });
+    }
+
+    if (target.id === req.user.id) {
+      return res.status(400).json({ success: false, message: 'You cannot disable your own account.' });
+    }
+
+    updateUserActiveStmt.run({ isActive: isActive ? 1 : 0, id: target.id });
+    return res.json({
+      success: true,
+      message: isActive ? `${target.name} can sign in again.` : `${target.name} has been disabled and can no longer sign in.`,
+      user: getUserById.get(target.id)
+    });
+  } catch (error) {
+    console.error('Admin account status error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update the account status.' });
   }
 });
 

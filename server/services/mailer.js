@@ -16,13 +16,32 @@ const transporter = SMTP_HOST
       secure: SMTP_PORT === 465,
       auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASS } : undefined,
       connectionTimeout: 10000,
-      greetingTimeout: 10000
+      greetingTimeout: 10000,
+      socketTimeout: 20000
     })
   : null;
 
+/**
+ * Check the SMTP login once at startup so a bad password shows up in the log
+ * instead of silently failing on the first real order.
+ */
+export async function verifyMailer() {
+  if (!transporter) return { ok: false, reason: 'not_configured' };
+  if (!SMTP_USER || !SMTP_PASS) {
+    return { ok: false, reason: 'missing_credentials', error: 'SMTP_USER / SMTP_PASS are empty.' };
+  }
+  try {
+    await transporter.verify();
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, reason: 'verify_failed', error: error.message, code: error.code };
+  }
+}
+
 export function getMailerStatus() {
   return {
-    configured: Boolean(transporter),
+    // A host alone is not enough — Gmail rejects the login without user + password.
+    configured: Boolean(transporter && SMTP_USER && SMTP_PASS),
     recipient: ORDER_RECIPIENT,
     host: SMTP_HOST || null,
     from: SMTP_FROM
@@ -66,8 +85,10 @@ export function logEmail({ orderId, recipient, subject, status, error }) {
 }
 
 async function sendMail({ to, subject, html, text, replyTo, orderId }) {
-  if (!transporter) {
-    console.warn(`📭 SMTP not configured — skipped email "${subject}" to ${to}. Order data is saved in the email log.`);
+  if (!transporter || !SMTP_USER || !SMTP_PASS) {
+    console.warn(
+      `📭 SMTP not configured — skipped email "${subject}" to ${to}. Set SMTP_HOST, SMTP_USER and SMTP_PASS in server/.env to enable mail.`
+    );
     logEmail({ orderId, recipient: to, subject, status: 'not_configured' });
     return { sent: false, reason: 'not_configured' };
   }

@@ -6,7 +6,6 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
 
 // Fail fast on startup if critical security environment variables are missing (in production non-Vercel)
 if (!process.env.JWT_SECRET) {
@@ -26,7 +25,7 @@ import productRoutes from './routes/products.js';
 import orderRoutes from './routes/orders.js';
 import adminRoutes from './routes/admin.js';
 import { seedDatabase } from './seed.js';
-import { getMailerStatus } from './services/mailer.js';
+import { getMailerStatus, verifyMailer } from './services/mailer.js';
 import { getN8nStatus } from './services/n8n.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -95,20 +94,10 @@ if (!fs.existsSync(uploadsDir)) {
 }
 app.use('/uploads', express.static(uploadsDir, { fallthrough: true, maxAge: '7d' }));
 
-// Login and registration rate limiter to prevent brute force
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // 20 attempts per 15 minutes per IP
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many authentication attempts. Please try again after 15 minutes.'
-  }
-});
-
 // API Routes
-app.use('/api/auth', authLimiter, authRoutes);
+// No rate limit on /api/auth: every failed attempt is still written to the
+// logins table with its IP, so abuse is visible in Admin -> Accounts & Logins.
+app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
@@ -173,7 +162,7 @@ if (!process.env.VERCEL) {
   const n8n = getN8nStatus();
   app.listen(PORT, () => {
     console.log(`🌾 KisanAgro Backend Server running on http://localhost:${PORT}`);
-    console.log(`🔒 Security active: Helmet headers, CORS allowlist, Rate limiting, SQLite persistence`);
+    console.log(`🔒 Security active: Helmet headers, CORS allowlist, SQLite persistence`);
     console.log(
       mailer.configured
         ? `📧 New orders are emailed to ${mailer.recipient} via ${mailer.host}`
@@ -183,6 +172,20 @@ if (!process.env.VERCEL) {
       console.log(`🔗 n8n order webhook active: ${n8n.webhookUrl} (recipient ${mailer.recipient})`);
     }
   });
+
+  // Prove the mail login works now, instead of discovering it on the first order.
+  if (mailer.configured) {
+    verifyMailer().then((check) => {
+      if (check.ok) {
+        console.log(`✅ SMTP login verified for ${mailer.host} — order emails will be delivered.`);
+      } else {
+        console.error(`❌ SMTP check failed (${check.reason}): ${check.error}`);
+        console.error('   Order emails will NOT be sent until this is fixed.');
+      }
+    });
+  } else {
+    console.warn('⚠️  Order emails are off. Set SMTP_HOST, SMTP_USER and SMTP_PASS in server/.env.');
+  }
 }
 
 export default app;

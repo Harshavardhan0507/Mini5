@@ -223,7 +223,7 @@ router.get('/:id', requireAuth, (req, res) => {
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found.' });
     }
-    if (order.userId !== req.user.id && req.user.role !== 'admin') {
+    if (order.userId !== req.user.id && !['admin', 'owner'].includes(req.user.role)) {
       return res.status(403).json({ success: false, message: 'You cannot access this order.' });
     }
 
@@ -246,7 +246,7 @@ router.patch('/:id/cancel', requireAuth, async (req, res) => {
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found.' });
     }
-    if (order.userId !== req.user.id && req.user.role !== 'admin') {
+    if (order.userId !== req.user.id && !['admin', 'owner'].includes(req.user.role)) {
       return res.status(403).json({ success: false, message: 'You cannot cancel this order.' });
     }
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { Sprout, LogIn, AlertCircle } from 'lucide-react';
+import { Sprout, LogIn, AlertCircle, ShieldCheck } from 'lucide-react';
 
 export default function Login() {
   const { login } = useAuth();
@@ -116,6 +116,22 @@ export default function Login() {
             {t.auth.registerLink}
           </Link>
         </div>
+
+        <Link
+          to="/admin/login"
+          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 hover:border-slate-300 hover:bg-white transition"
+        >
+          <span className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center">
+              <ShieldCheck className="w-4 h-4" />
+            </span>
+            <span className="text-left">
+              <span className="block text-[11px] font-bold text-slate-800">Store admin or owner?</span>
+              <span className="block text-[10px] text-slate-500">Sign in to the business panel</span>
+            </span>
+          </span>
+          <span className="text-[11px] font-bold text-agro-600">Open &rarr;</span>
+        </Link>
       </div>
     </div>
   );

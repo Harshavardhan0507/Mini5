@@ -147,8 +147,37 @@ export function resendOrderEmail(id) {
   return adminRequest(`/orders/${encodeURIComponent(id)}/notify`, { method: 'POST' });
 }
 
+export function deleteOrder(id) {
+  return adminRequest(`/orders/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function deleteAllOrders() {
+  return adminRequest('/orders?confirm=yes', { method: 'DELETE' });
+}
+
+export function updateOrderDetails(id, details) {
+  return adminRequest(`/orders/${encodeURIComponent(id)}/details`, {
+    method: 'PATCH',
+    body: JSON.stringify(details)
+  });
+}
+
 export function fetchAdminCustomers() {
   return adminRequest('/customers');
+}
+
+export function updateUserRole(id, role) {
+  return adminRequest(`/users/${encodeURIComponent(id)}/role`, {
+    method: 'PATCH',
+    body: JSON.stringify({ role })
+  });
+}
+
+export function updateUserActive(id, isActive) {
+  return adminRequest(`/users/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ isActive })
+  });
 }
 
 export function fetchAdminLogins() {

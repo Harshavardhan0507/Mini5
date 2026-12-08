@@ -38,7 +38,7 @@ export default function Dashboard() {
   const [seasonalProducts, setSeasonalProducts] = useState([]);
 
   useEffect(() => {
-    if (user?.role === 'admin' || user?.role === 'business') {
+    if (user?.role === 'admin' || user?.role === 'owner' || user?.role === 'business') {
       return;
     }
 
@@ -66,7 +66,7 @@ export default function Dashboard() {
     loadData();
   }, [user]);
 
-  if (user?.role === 'admin' || user?.role === 'business') {
+  if (user?.role === 'admin' || user?.role === 'owner' || user?.role === 'business') {
     return <Admin />;
   }
 

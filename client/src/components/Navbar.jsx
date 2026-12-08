@@ -5,7 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import LanguageSelector from './LanguageSelector';
-import { Sprout, ShoppingCart, User, LogOut, Menu, X, LayoutDashboard, Settings, Sun, Moon } from 'lucide-react';
+import { ShoppingCart, User, LogOut, Menu, X, LayoutDashboard, Settings, Sun, Moon } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -30,18 +30,12 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-agro-600 to-agro-400 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
-              <Sprout className="w-6 h-6" />
-            </div>
-            <div>
-              <span className="text-xl font-black tracking-tight text-agro-900 group-hover:text-agro-600 transition">
-                {t.nav.brand}
-              </span>
-              <span className="block text-[10px] uppercase tracking-widest font-semibold text-agro-600">
-                Agro & Plant Care
-              </span>
-            </div>
+          <Link to="/" className="flex items-center gap-2 group shrink-0">
+            <img
+              src="/logo.png"
+              alt={`${t.nav.brand} — Better Fertilizer, Better Harvest`}
+              className="h-11 sm:h-12 w-auto object-contain group-hover:scale-[1.02] transition-transform"
+            />
           </Link>
 
           {/* Desktop Nav Links */}
@@ -73,7 +67,7 @@ export default function Navbar() {
                 <span>{t.nav.dashboard}</span>
               </Link>
             )}
-            {user?.role === 'admin' && (
+            {(user?.role === 'admin' || user?.role === 'owner') && (
               <Link
                 to="/admin"
                 className={`flex items-center gap-1 px-3 py-2 rounded-lg transition ${
@@ -188,7 +182,7 @@ export default function Navbar() {
               >
                 {t.nav.dashboard}
               </Link>
-              {user?.role === 'admin' && (
+              {(user?.role === 'admin' || user?.role === 'owner') && (
                 <Link
                   to="/admin"
                   onClick={() => setMobileMenuOpen(false)}

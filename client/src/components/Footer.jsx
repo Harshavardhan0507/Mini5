@@ -1,6 +1,6 @@
 import { useLanguage } from '../context/LanguageContext';
 import { STORE_INFO } from '../data/storeInfo';
-import { Sprout, ShieldCheck, Truck, Headphones } from 'lucide-react';
+import { ShieldCheck, Truck, Headphones } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function Footer() {
@@ -43,11 +43,8 @@ export default function Footer() {
         {/* Links section */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 py-10">
           <div className="md:col-span-2 space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-agro-600 flex items-center justify-center text-white">
-                <Sprout className="w-5 h-5" />
-              </div>
-              <span className="text-xl font-bold text-white">{t.nav.brand}</span>
+            <div className="inline-flex w-fit items-center rounded-xl bg-white px-2.5 py-1.5 shadow-sm">
+              <img src="/logo.png" alt={t.nav.brand} className="h-12 w-auto object-contain" />
             </div>
             <p className="text-sm text-slate-400 max-w-sm">
               Empowering farmers across India with certified fertilizers, bio-nutrients, and crop-care inputs tailored for high crop yield.

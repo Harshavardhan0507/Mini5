@@ -12,6 +12,11 @@ import {
   deleteProduct,
   updateOrderStatus,
   updateOrderPayment,
+  updateOrderDetails,
+  deleteOrder,
+  deleteAllOrders,
+  updateUserRole,
+  updateUserActive,
   resendOrderEmail
 } from '../services/api';
 import {
@@ -31,10 +36,23 @@ import {
   IndianRupee,
   Users,
   MapPin,
-  LogIn
+  LogIn,
+  ShieldCheck,
+  UserCog,
+  Search,
+  Ban
 } from 'lucide-react';
 
 const ORDER_STATUSES = ['Confirmed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
+const ROLE_OPTIONS = [
+  { value: 'customer', label: 'Customer' },
+  { value: 'admin', label: 'Admin (staff)' },
+  { value: 'owner', label: 'Owner' }
+];
+
+function roleBadge(role) {
+  return role === 'owner' ? 'Owner' : role === 'admin' ? 'Admin' : 'Customer';
+}
 const PAYMENT_OPTIONS = [
   { value: 'cod_pending', label: 'Cash on delivery' },
   { value: 'awaiting_payment', label: 'UPI pending' },
@@ -127,6 +145,10 @@ export default function Admin() {
   const [editor, setEditor] = useState(null);
   const [saving, setSaving] = useState(false);
   const [busyOrder, setBusyOrder] = useState('');
+  const [orderQuery, setOrderQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [orderEditor, setOrderEditor] = useState(null);
+  const [busyAccount, setBusyAccount] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -155,7 +177,7 @@ export default function Admin() {
   }, []);
 
   useEffect(() => {
-    if (user?.role === 'admin') loadAll();
+    if (user?.role === 'admin' || user?.role === 'owner') loadAll();
   }, [user, loadAll]);
 
   const flash = (type, text) => {
@@ -168,6 +190,28 @@ export default function Admin() {
     [products]
   );
 
+  const isStaff = user?.role === 'admin' || user?.role === 'owner';
+  const isOwner = user?.role === 'owner';
+
+  const visibleOrders = useMemo(() => {
+    const query = orderQuery.trim().toLowerCase();
+    return orders.filter((order) => {
+      if (statusFilter !== 'all' && order.status !== statusFilter) return false;
+      if (!query) return true;
+      return [
+        order.id,
+        order.customer?.name,
+        order.customer?.email,
+        order.shippingName,
+        order.shippingPhone,
+        order.shippingAddress,
+        order.shippingPincode
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query));
+    });
+  }, [orders, orderQuery, statusFilter]);
+
   if (authLoading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
@@ -175,8 +219,8 @@ export default function Admin() {
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== 'admin') return <Navigate to="/" replace />;
+  if (!user) return <Navigate to="/admin/login" replace />;
+  if (!isStaff) return <Navigate to="/admin/login" replace />;
 
   const handleSaveProduct = async (event) => {
     event.preventDefault();
@@ -258,6 +302,108 @@ export default function Admin() {
     }
   };
 
+  const changeRole = async (account, role) => {
+    if (role === account.role) return;
+    setBusyAccount(account.id);
+    try {
+      const res = await updateUserRole(account.id, role);
+      if (res.success) {
+        setCustomers((prev) => prev.map((a) => (a.id === account.id ? { ...a, role: res.user?.role ?? role } : a)));
+        flash('success', res.message || 'Access updated.');
+      } else {
+        flash('error', res.message || 'Could not change access.');
+      }
+    } catch {
+      flash('error', 'Could not reach the server.');
+    } finally {
+      setBusyAccount('');
+    }
+  };
+
+  const toggleActive = async (account) => {
+    const nextState = account.isActive === 0 ? true : false;
+    if (
+      !nextState &&
+      !window.confirm(`Disable ${account.name}? They will not be able to sign in until you re-enable the account.`)
+    ) {
+      return;
+    }
+    setBusyAccount(account.id);
+    try {
+      const res = await updateUserActive(account.id, nextState);
+      if (res.success) {
+        setCustomers((prev) =>
+          prev.map((a) => (a.id === account.id ? { ...a, isActive: res.user?.isActive ?? (nextState ? 1 : 0) } : a))
+        );
+        flash('success', res.message || 'Account updated.');
+      } else {
+        flash('error', res.message || 'Could not update the account.');
+      }
+    } catch {
+      flash('error', 'Could not reach the server.');
+    } finally {
+      setBusyAccount('');
+    }
+  };
+
+  const saveOrderDetails = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const res = await updateOrderDetails(orderEditor.id, {
+        shippingName: orderEditor.shippingName,
+        shippingPhone: orderEditor.shippingPhone,
+        shippingAddress: orderEditor.shippingAddress,
+        shippingPincode: orderEditor.shippingPincode
+      });
+      if (res.success) {
+        setOrders((prev) => prev.map((o) => (o.id === orderEditor.id ? { ...o, ...res.order } : o)));
+        flash('success', res.message || 'Delivery details updated.');
+        setOrderEditor(null);
+      } else {
+        flash('error', res.message || 'Could not update the order.');
+      }
+    } catch {
+      flash('error', 'Could not reach the server.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeOrder = async (order) => {
+    if (!window.confirm(`Permanently delete order ${order.id}? This cannot be undone.`)) return;
+    setBusyOrder(order.id);
+    try {
+      const res = await deleteOrder(order.id);
+      if (res.success) {
+        flash('success', res.message || 'Order deleted.');
+        await loadAll();
+      } else {
+        flash('error', res.message || 'Could not delete the order.');
+      }
+    } catch {
+      flash('error', 'Could not reach the server.');
+    } finally {
+      setBusyOrder('');
+    }
+  };
+
+  const removeAllOrders = async () => {
+    if (orders.length === 0) return;
+    const typed = window.prompt(
+      `This permanently deletes ALL ${orders.length} orders and cannot be undone.\nType DELETE to confirm.`
+    );
+    if (typed !== 'DELETE') return;
+
+    try {
+      const res = await deleteAllOrders();
+      flash(res.success ? 'success' : 'error', res.message || 'Order history cleared.');
+      await loadAll();
+    } catch {
+      flash('error', 'Could not reach the server.');
+    }
+  };
+
   const resendEmail = async (order) => {
     setBusyOrder(order.id);
     try {
@@ -276,11 +422,11 @@ export default function Admin() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-agro-100 text-agro-800 text-[11px] font-bold mb-1">
-            Business Account Dashboard
+            {roleBadge(user.role)} access
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900">Business Dashboard & Orders</h1>
           <p className="text-xs text-slate-500">
-            Signed in as {user.email} • order notifications & customer accounts overview
+            Signed in as {user.email} • orders received, accounts and team access
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -325,6 +471,11 @@ export default function Admin() {
           { id: 'overview', label: 'Overview', icon: BarChart3 },
           { id: 'orders', label: `Orders Placed (${orders.length})`, icon: ClipboardList },
           { id: 'accounts', label: `Accounts & Logins (${customers.length})`, icon: Users },
+          {
+            id: 'team',
+            label: `Team & Access (${customers.filter((c) => c.role !== 'customer').length})`,
+            icon: ShieldCheck
+          },
           { id: 'products', label: `Products (${products.length})`, icon: Boxes }
         ].map((item) => (
           <button
@@ -476,12 +627,14 @@ export default function Admin() {
                           <span className="font-bold text-slate-900 truncate">{account.name}</span>
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              account.role === 'admin'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-emerald-100 text-emerald-800'
+                              account.role === 'owner'
+                                ? 'bg-purple-100 text-purple-800'
+                                : account.role === 'admin'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-800'
                             }`}
                           >
-                            {account.role === 'admin' ? 'Business' : 'Regular user'}
+                            {roleBadge(account.role)}
                           </span>
                         </div>
                         <div className="text-slate-600 truncate">{account.email}</div>
@@ -550,13 +703,18 @@ export default function Admin() {
                         <td className="p-3">
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              account.role === 'admin'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-emerald-100 text-emerald-800'
+                              account.role === 'owner'
+                                ? 'bg-purple-100 text-purple-800'
+                                : account.role === 'admin'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-800'
                             }`}
                           >
-                            {account.role === 'admin' ? 'Business Account' : 'Regular User'}
+                            {roleBadge(account.role)}
                           </span>
+                          {account.isActive === 0 && (
+                            <div className="text-[10px] text-rose-600 font-semibold mt-1">Disabled</div>
+                          )}
                         </td>
                         <td className="p-3">
                           <div className="text-slate-700">{account.phone || '—'}</div>
@@ -608,7 +766,7 @@ export default function Admin() {
                             <div className="text-[11px] text-slate-500">{entry.email}</div>
                           </td>
                           <td className="p-3 text-slate-600">
-                            {entry.role === 'admin' ? 'Business Account' : entry.role || '—'}
+                            {entry.role ? roleBadge(entry.role) : '—'}
                           </td>
                           <td className="p-3">
                             <span
@@ -627,6 +785,129 @@ export default function Admin() {
                     </tbody>
                   </table>
                 )}
+              </div>
+            </div>
+          )}
+
+          {tab === 'team' && (
+            <div className="space-y-4">
+              <div
+                className={`p-3 rounded-xl border text-xs ${
+                  isOwner ? 'bg-agro-50 border-agro-200 text-agro-900' : 'bg-amber-50 border-amber-200 text-amber-900'
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold mb-0.5">
+                      {isOwner ? 'You are signed in as the store owner' : 'You are signed in as an admin'}
+                    </div>
+                    <p>
+                      {isOwner
+                        ? 'Customers see the shop only. Admins can see orders, edit delivery details, change status/payment and manage products. Owners also grant or revoke staff access and disable accounts.'
+                        : 'Admins can run orders and products. Only the store owner can change roles or disable accounts, so these controls are read-only for you.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto">
+                <div className="px-4 py-3 border-b border-slate-100">
+                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <UserCog className="w-4 h-4 text-agro-600" /> Team &amp; access control
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Promote a customer to admin to let them manage orders, or make another owner. Disabled accounts cannot sign in.
+                  </p>
+                </div>
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 text-left">
+                    <tr>
+                      <th className="p-3">Account</th>
+                      <th className="p-3">Role</th>
+                      <th className="p-3">Sign-in access</th>
+                      <th className="p-3 text-right">Orders</th>
+                      <th className="p-3 text-right">Total spent</th>
+                      <th className="p-3">Last login</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {customers.map((account) => {
+                      const isSelf = account.id === user.id;
+                      return (
+                        <tr key={account.id} className="border-t border-slate-100 align-middle">
+                          <td className="p-3">
+                            <div className="font-bold text-slate-900">
+                              {account.name}
+                              {isSelf && <span className="ml-1 text-[10px] font-semibold text-agro-700">(you)</span>}
+                            </div>
+                            <div className="text-slate-600">{account.email}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">{account.id}</div>
+                          </td>
+                          <td className="p-3">
+                            {isOwner && !isSelf ? (
+                              <select
+                                value={account.role}
+                                disabled={busyAccount === account.id}
+                                onChange={(e) => changeRole(account, e.target.value)}
+                                className="border border-slate-300 rounded-lg px-2 py-1 text-[11px] bg-white disabled:opacity-50"
+                              >
+                                {ROLE_OPTIONS.map((option) => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  account.role === 'owner'
+                                    ? 'bg-purple-100 text-purple-800'
+                                    : account.role === 'admin'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {roleBadge(account.role)}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3">
+                            {isOwner && !isSelf ? (
+                              <button
+                                onClick={() => toggleActive(account)}
+                                disabled={busyAccount === account.id}
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border disabled:opacity-50 ${
+                                  account.isActive === 0
+                                    ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                                    : 'border-rose-300 text-rose-700 hover:bg-rose-50'
+                                }`}
+                              >
+                                {account.isActive === 0 ? <CheckCircle2 className="w-3 h-3" /> : <Ban className="w-3 h-3" />}
+                                {account.isActive === 0 ? 'Enable' : 'Disable'}
+                              </button>
+                            ) : (
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  account.isActive === 0
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {account.isActive === 0 ? 'Disabled' : 'Active'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3 text-right font-bold text-slate-900">{account.orderCount || 0}</td>
+                          <td className="p-3 text-right text-slate-600">
+                            ₹{Number(account.totalSpent || 0).toLocaleString('en-IN')}
+                          </td>
+                          <td className="p-3 text-[11px] text-slate-500">{formatDateTime(account.lastLoginAt)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
@@ -714,9 +995,45 @@ export default function Admin() {
 
           {tab === 'orders' && (
             <div className="space-y-4">
-              {orders.length === 0 ? (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={orderQuery}
+                    onChange={(e) => setOrderQuery(e.target.value)}
+                    placeholder="Search order ID, customer, phone, address"
+                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs"
+                  />
+                </div>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white"
+                >
+                  <option value="all">All statuses</option>
+                  {ORDER_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[11px] text-slate-500">
+                  Showing {visibleOrders.length} of {orders.length} orders
+                </span>
+                {isOwner && orders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={removeAllOrders}
+                    className="sm:ml-auto inline-flex items-center gap-1.5 px-3 py-2 border border-rose-300 text-rose-700 rounded-xl text-xs font-bold hover:bg-rose-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete all history
+                  </button>
+                )}
+              </div>
+
+              {visibleOrders.length === 0 ? (
                 <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm text-slate-500">
-                  No orders yet.
+                  {orders.length === 0 ? 'No orders yet.' : 'No orders match this search or status.'}
                 </div>
               ) : (
                 <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto">
@@ -730,10 +1047,11 @@ export default function Admin() {
                         <th className="p-3">Status</th>
                         <th className="p-3">Payment</th>
                         <th className="p-3 text-right">Email</th>
+                        <th className="p-3 text-right">Edit</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {orders.map((order) => (
+                      {visibleOrders.map((order) => (
                         <tr key={order.id} className="border-t border-slate-100 align-top">
                           <td className="p-3">
                             <Link to={`/orders/${order.id}`} className="font-mono font-bold text-agro-700 hover:underline">
@@ -796,6 +1114,33 @@ export default function Admin() {
                               className="inline-flex items-center gap-1 px-2 py-1.5 border border-slate-300 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                             >
                               <Mail className="w-3 h-3" /> Resend
+                            </button>
+                          </td>
+                          <td className="p-3 text-right">
+                            <button
+                              onClick={() =>
+                                setOrderEditor({
+                                  id: order.id,
+                                  shippingName: order.shippingAddress?.name || order.shippingName || '',
+                                  shippingPhone: order.shippingPhone || '',
+                                  shippingAddress:
+                                    typeof order.shippingAddress === 'object'
+                                      ? order.shippingAddress?.address || ''
+                                      : order.shippingAddress || '',
+                                  shippingPincode: order.shippingAddress?.pincode || order.shippingPincode || ''
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1.5 border border-slate-300 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-50"
+                            >
+                              <Pencil className="w-3 h-3" /> Edit
+                            </button>
+                            <button
+                              onClick={() => removeOrder(order)}
+                              disabled={busyOrder === order.id}
+                              title="Delete this order"
+                              className="inline-flex items-center gap-1 px-2 py-1.5 border border-rose-300 rounded-lg text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50 ml-1"
+                            >
+                              <Trash2 className="w-3 h-3" /> Delete
                             </button>
                           </td>
                         </tr>
@@ -976,6 +1321,92 @@ export default function Admin() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-agro-600 text-white rounded-xl text-xs font-bold disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save product'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {orderEditor && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start justify-center p-4 overflow-y-auto">
+          <form onSubmit={saveOrderDetails} className="bg-white rounded-2xl w-full max-w-lg p-6 space-y-4 my-8">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-black text-slate-900">Edit delivery details</h2>
+                <p className="text-[11px] text-slate-500 font-mono">{orderEditor.id}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOrderEditor(null)}
+                className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-xs font-bold text-slate-700">
+                Customer name
+                <input
+                  required
+                  value={orderEditor.shippingName}
+                  onChange={(e) => setOrderEditor({ ...orderEditor, shippingName: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-normal"
+                />
+              </label>
+              <label className="text-xs font-bold text-slate-700">
+                Phone (10 digits)
+                <input
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  value={orderEditor.shippingPhone}
+                  onChange={(e) => setOrderEditor({ ...orderEditor, shippingPhone: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-normal"
+                />
+              </label>
+              <label className="sm:col-span-2 text-xs font-bold text-slate-700">
+                Delivery address
+                <textarea
+                  required
+                  rows={3}
+                  value={orderEditor.shippingAddress}
+                  onChange={(e) => setOrderEditor({ ...orderEditor, shippingAddress: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-normal resize-none"
+                />
+              </label>
+              <label className="text-xs font-bold text-slate-700">
+                PIN code
+                <input
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={orderEditor.shippingPincode}
+                  onChange={(e) => setOrderEditor({ ...orderEditor, shippingPincode: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-normal"
+                />
+              </label>
+            </div>
+
+            <p className="text-[11px] text-slate-500">
+              Changing the address after dispatch does not reroute a shipped parcel — contact the courier as well.
+            </p>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setOrderEditor(null)}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-agro-600 text-white rounded-xl text-xs font-bold disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save details'}
               </button>
             </div>
           </form>

@@ -117,6 +117,14 @@ export async function login(req, res) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
+    if (user.is_active === 0) {
+      recordLoginAttempt(req, { userId: user.id, email: user.email, role: user.role, status: 'blocked' });
+      return res.status(403).json({
+        success: false,
+        message: 'This account has been disabled. Please contact the store owner.'
+      });
+    }
+
     const now = new Date().toISOString();
     recordUserLoginStmt.run({ id: user.id, now });
     recordLoginAttempt(req, {

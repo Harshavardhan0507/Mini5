@@ -207,6 +207,7 @@ function ensureColumn(table, column, definition) {
 
 // Migrations for databases created before these features existed
 ensureColumn('users', 'role', "TEXT NOT NULL DEFAULT 'customer'");
+ensureColumn('users', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
 ensureColumn('users', 'last_login_at', 'TEXT');
 ensureColumn('users', 'login_count', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('products', 'rating', 'REAL NOT NULL DEFAULT 4.5');
@@ -222,15 +223,19 @@ ensureColumn('orders', 'updated_at', 'TEXT');
 export const getUserByEmail = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)');
 export const getUserById = db.prepare(`
   SELECT id, name, email, phone, farm_location as farmLocation, role,
+    COALESCE(is_active, 1) as isActive,
     last_login_at as lastLoginAt, COALESCE(login_count, 0) as loginCount,
     created_at as createdAt
   FROM users WHERE id = ?
 `);
+export const getUserRowByIdStmt = db.prepare('SELECT * FROM users WHERE id = ?');
 export const insertUser = db.prepare(`
   INSERT INTO users (id, name, email, password, phone, farm_location, role, created_at)
   VALUES (@id, @name, @email, @password, @phone, @farmLocation, @role, @createdAt)
 `);
 export const updateUserRole = db.prepare('UPDATE users SET role = @role WHERE id = @id');
+export const updateUserActiveStmt = db.prepare('UPDATE users SET is_active = @isActive WHERE id = @id');
+export const countOwnersStmt = db.prepare("SELECT COUNT(*) as count FROM users WHERE role = 'owner'");
 export const recordUserLoginStmt = db.prepare(`
   UPDATE users SET last_login_at = @now, login_count = COALESCE(login_count, 0) + 1 WHERE id = @id
 `);
@@ -248,6 +253,7 @@ export const listLoginsStmt = db.prepare(`
 `);
 export const listUsersStmt = db.prepare(`
   SELECT u.id, u.name, u.email, u.phone, u.farm_location as farmLocation, u.role,
+    COALESCE(u.is_active, 1) as isActive,
     u.last_login_at as lastLoginAt, COALESCE(u.login_count, 0) as loginCount,
     u.created_at as createdAt,
     (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) as orderCount,
@@ -349,6 +355,11 @@ export const updatePaymentStatusStmt = db.prepare(`
   UPDATE orders SET payment_status = @paymentStatus, payment_reference = @paymentReference,
     updated_at = @now WHERE id = @id
 `);
+export const updateOrderDetailsStmt = db.prepare(`
+  UPDATE orders SET shipping_name = @shippingName, shipping_phone = @shippingPhone,
+    shipping_address = @shippingAddress, shipping_pincode = @shippingPincode, updated_at = @now
+  WHERE id = @id
+`);
 const cancelOrderStmt = db.prepare(`
   UPDATE orders SET status = 'Cancelled', cancel_reason = @reason, updated_at = @now WHERE id = @id
 `);
@@ -418,6 +429,46 @@ export const cancelOrderTransaction = db.transaction((orderId, reason) => {
 
   cancelOrderStmt.run({ id: orderId, reason: reason || 'Cancelled by customer', now });
   return getOrderByIdStmt.get(orderId);
+});
+
+/**
+ * Delete one order permanently. Units are put back for orders that had not
+ * shipped yet (stock was consumed but the goods never left); delivered orders
+ * are left alone because that stock genuinely left the shop.
+ */
+export const deleteOrderTransaction = db.transaction((orderId) => {
+  const order = getOrderByIdStmt.get(orderId);
+  if (!order) {
+    throw new OrderStateError('Order not found.');
+  }
+
+  const now = new Date().toISOString();
+  if (!['Delivered', 'Cancelled'].includes(order.status)) {
+    for (const item of getOrderItemsByOrderStmt.all(orderId)) {
+      restoreStockStmt.run({ id: item.productId, qty: item.quantity, now });
+    }
+  }
+
+  // order_items are removed by the ON DELETE CASCADE foreign key
+  db.prepare('DELETE FROM orders WHERE id = ?').run(orderId);
+  return order;
+});
+
+/** Wipe the whole order history. Only the owner may reach this route. */
+export const deleteAllOrdersTransaction = db.transaction(() => {
+  const orders = getAllOrdersStmt.all();
+  const now = new Date().toISOString();
+
+  for (const order of orders) {
+    if (!['Delivered', 'Cancelled'].includes(order.status)) {
+      for (const item of getOrderItemsByOrderStmt.all(order.id)) {
+        restoreStockStmt.run({ id: item.productId, qty: item.quantity, now });
+      }
+    }
+  }
+
+  db.prepare('DELETE FROM orders').run();
+  return orders.length;
 });
 
 // Email log

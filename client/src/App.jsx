@@ -17,6 +17,7 @@ import Cart from './pages/Cart';
 import ProductDetail from './pages/ProductDetail';
 import OrderDetail from './pages/OrderDetail';
 import Admin from './pages/Admin';
+import AdminLogin from './pages/AdminLogin';
 import { About, Contact, Shipping, Returns, Privacy, Terms } from './pages/InfoPages';
 
 export default function App() {
@@ -35,6 +36,7 @@ export default function App() {
                   <Route path="/product/:id" element={<ProductDetail />} />
                   <Route path="/cart" element={<Cart />} />
                   <Route path="/login" element={<Login />} />
+                  <Route path="/admin/login" element={<AdminLogin />} />
                   <Route path="/register" element={<Register />} />
 
                   <Route path="/about" element={<About />} />
@@ -64,7 +66,7 @@ export default function App() {
                   <Route
                     path="/admin"
                     element={
-                      <ProtectedRoute>
+                      <ProtectedRoute redirectTo="/admin/login">
                         <Admin />
                       </ProtectedRoute>
                     }

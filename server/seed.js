@@ -68,9 +68,12 @@ async function seedAdmin() {
 
   const existing = getUserByEmail.get(adminEmail);
   if (existing) {
-    if (existing.role !== 'admin') {
-      updateUserRole.run({ role: 'admin', id: existing.id });
-      console.log(`✅ Promoted existing account ${adminEmail} to business/admin.`);
+    // The account configured in ADMIN_EMAIL is the store owner unless another owner exists.
+    const ownerCount = db.prepare("SELECT COUNT(*) as count FROM users WHERE role = 'owner'").get().count;
+    const desiredRole = ownerCount === 0 ? 'owner' : existing.role === 'customer' ? 'admin' : existing.role;
+    if (desiredRole !== existing.role) {
+      updateUserRole.run({ role: desiredRole, id: existing.id });
+      console.log(`✅ Promoted existing account ${adminEmail} to ${desiredRole}.`);
     }
     return;
   }
@@ -83,7 +86,7 @@ async function seedAdmin() {
     password: await bcrypt.hash(adminPassword, salt),
     phone: '',
     farmLocation: 'Dhone, Andhra Pradesh',
-    role: 'admin',
+    role: 'owner',
     createdAt: new Date().toISOString()
   });
   console.log(`✅ Business account created: ${adminEmail}`);
